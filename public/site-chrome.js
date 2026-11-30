@@ -23,7 +23,7 @@ export function siteHeader({
   gameHome = false,
   active = location.pathname,
 } = {}) {
-  return `<header class="site-header"><a class="wordmark" href="/" ${gameHome ? "data-game-home" : ""}><span class="mark" aria-hidden="true"><b>BT</b></span>BLUFF <b>&amp;</b> TELL</a><div class="header-right">${status}${actions}<nav class="header-nav" aria-label="Main menu"><a class="text-button" href="/" ${gameHome ? "data-game-home" : ""} ${active === "/" ? 'aria-current="page"' : ""}>Play</a><button class="text-button" type="button" data-help>${icon("help")}<span>How to play</span></button><a class="text-button" href="/packs" ${active.replace(/\/$/, "") === "/packs" ? 'aria-current="page"' : ""}>Expansion packs</a></nav></div></header>`;
+  return `<header class="site-header"><a class="wordmark" href="/" ${gameHome ? "data-game-home" : ""}><span class="mark" aria-hidden="true"><b>BT</b></span>BLUFF <b>&amp;</b> TELL</a><div class="header-right">${status}${actions}<nav class="header-nav" aria-label="Main menu"><button class="text-button" type="button" data-help>${icon("help")}<span>How to play</span></button><a class="text-button" href="/packs" ${active.replace(/\/$/, "") === "/packs" ? 'aria-current="page"' : ""}>Expansion packs</a></nav></div></header>`;
 }
 
 export function scoringGuide(mode = "mixed") {
