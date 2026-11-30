@@ -40,3 +40,12 @@ if (document.querySelector("#unsubscribe-form"))
       event.preventDefault();
       submitPackUpdates(event.target, true);
     });
+
+const signupRoot = document.querySelector("#pack-signup");
+if (signupRoot) {
+  signupRoot.innerHTML = launchSignup();
+  signupRoot.querySelector("form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    submitPackUpdates(event.target);
+  });
+}

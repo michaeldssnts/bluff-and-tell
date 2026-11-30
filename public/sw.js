@@ -1,4 +1,4 @@
-const CACHE = "bluff-and-tell-v39";
+const CACHE = "bluff-and-tell-v40";
 const ASSETS = [
   "/",
   "/index.html",
@@ -14,6 +14,7 @@ const ASSETS = [
   "/game-options.js",
   "/pack-updates.js",
   "/updates",
+  "/packs",
   "/share-card.js",
   "/icon.svg",
   "/manifest.webmanifest",

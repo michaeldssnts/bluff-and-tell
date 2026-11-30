@@ -152,12 +152,19 @@ const server = http.createServer(async (req, res) => {
     const name =
         url.pathname === "/"
           ? "index.html"
-          : ["/admin", "/admin/", "/updates", "/updates/"].includes(
-                url.pathname,
-              )
+          : [
+                "/admin",
+                "/admin/",
+                "/updates",
+                "/updates/",
+                "/packs",
+                "/packs/",
+              ].includes(url.pathname)
             ? url.pathname.startsWith("/admin")
               ? "admin.html"
-              : "updates.html"
+              : url.pathname.startsWith("/packs")
+                ? "packs.html"
+                : "updates.html"
             : url.pathname.slice(1),
       path = resolve(root, name);
     if (!path.startsWith(root)) {
