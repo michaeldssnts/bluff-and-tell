@@ -1,9 +1,10 @@
-const CACHE = "bluff-and-tell-v40";
+const CACHE = "bluff-and-tell-v41";
 const ASSETS = [
   "/",
   "/index.html",
   "/styles.css",
   "/app.js",
+  "/site-chrome.js",
   "/certificate.js",
   "/photo-tools.js",
   "/reveal-effects.js",

@@ -1,3 +1,4 @@
+import { siteHeader, scoringGuide } from "/site-chrome.js";
 import { certificatePdf } from "/certificate.js";
 import {
   PHOTO_FILTERS,
@@ -168,8 +169,17 @@ const uuid = () =>
   crypto.randomUUID?.() ??
   `${Date.now()}-${++requestNumber}-${Math.random().toString(36).slice(2)}`;
 function header() {
-  return `<header class="site-header"><a class="wordmark" href="/" ${room ? "data-game-home" : ""}><span class="mark" aria-hidden="true"><b>BT</b></span>BLUFF <b>&</b> TELL</a><div class="header-right">${room ? `<span class="pill ${room.demo ? "pink" : "lime"}">${room.demo ? "SOLO DEMO" : `ROOM ${esc(room.code)}`}</span>` : '<span class="pill">A party in your pocket</span>'}${room?.demo ? '<button class="text-button" data-exit-demo>Exit demo</button>' : ""}<nav class="header-nav" aria-label="Main menu"><button class="text-button" data-help>${icon("help")}<span>How to play</span></button><a class="text-button" href="/packs">Expansion packs</a></nav></div></header>`;
+  return siteHeader({
+    status: room
+      ? `<span class="pill ${room.demo ? "pink" : "lime"}">${room.demo ? "SOLO DEMO" : `ROOM ${esc(room.code)}`}</span>`
+      : undefined,
+    actions: room?.demo
+      ? '<button class="text-button" data-exit-demo>Exit demo</button>'
+      : "",
+    gameHome: Boolean(room),
+  });
 }
+
 function footer() {
   return `<footer class="site-footer"><div class="footer-game-meta">${questionProgress()}<span>Know your friends. Believe nothing.</span></div><div class="footer-links">${room ? '<a class="text-button" href="/" data-exit-room>Exit room</a>' : ""}<span id="connection-status">${connected ? "Made for your people." : "Connection lost. Reconnecting…"}</span><button class="text-button" data-recommend>Recommend Bluff &amp; Tell</button><button class="text-button" data-privacy>Privacy</button><a class="text-button" href="/admin">Admin</a><a class="text-button maker-credit" href="https://www.michaeldossantos.net/" target="_blank" rel="noopener noreferrer">Crafted by Mike</a></div></footer>`;
 }
@@ -219,29 +229,7 @@ function controlsContent() {
 function roomProfile() {
   return `<section class="panel room-profile" aria-labelledby="room-profile-title"><div><span class="eyebrow">YOUR PRIVATE PLAYER PROFILE</span><h2 id="room-profile-title">${room.ageGroup ? "Your questions, picked for you." : "One quick detail before we play."}</h2><p>Choose your age group for suitable questions. Only you can see or change it.</p></div><div class="room-profile-field"><label for="room-age-group">Your age group</label><select id="room-age-group" required><option value="" disabled ${room.ageGroup === null ? "selected" : ""}>Choose your age group</option><option value="child" ${room.ageGroup === "child" ? "selected" : ""}>Under 13</option><option value="teen" ${room.ageGroup === "teen" ? "selected" : ""}>13–17</option><option value="adult" ${room.ageGroup === "adult" ? "selected" : ""}>18–25</option><option value="adult26" ${room.ageGroup === "adult26" ? "selected" : ""}>26 and over</option></select><p class="age-hint">${room.ageGroup ? "Saved privately. You can change this until the game starts." : "Everyone chooses before the host can start. All 26+? Expect extra-silly questions."}</p></div></section>`;
 }
-function scoringGuide(mode = "mixed") {
-  const truth = [
-    ["eye", "+2", "Spot the truth", "Pick the real answer."],
-    ["shuffle", "+1", "Sell your lie", "For each friend you fool."],
-    ["sparkles", "+1", "Stump the room", "Bonus if nobody spots your truth."],
-  ];
-  const creative = [
-    ["camera", "+2", "Photo vote", "For each vote your photo gets.", "faces"],
-    [
-      "pencil",
-      "+2",
-      "Doodle vote",
-      "For each vote your doodle gets.",
-      "doodles",
-    ],
-    ["mic", "+2", "Jingle vote", "For each vote your advert gets.", "audio"],
-  ];
-  const cards = [
-    ...(["classic", "mixed"].includes(mode) ? truth : []),
-    ...creative.filter((c) => mode === "mixed" || c[4] === mode),
-  ];
-  return `<div class="score-guide"><p class="score-goal">${icon("trophy", 20)} <strong>Most points wins.</strong></p><ul class="score-cards">${cards.map(([symbol, points, title, hint]) => `<li class="score-rule"><span class="score-rule-icon">${icon(symbol, 22)}</span><strong class="score-rule-points">${points}<small>pts</small></strong><div><strong>${title}</strong><p>${hint}</p></div></li>`).join("")}</ul><p class="score-footnote">No self-voting. Nice try.</p></div>`;
-}
+
 function lobby() {
   const settings = room.settings;
   const needsProfiles =
@@ -2023,8 +2011,7 @@ document.addEventListener("click", async (e) => {
   if (t.matches("[data-exit-room]")) {
     e.preventDefault();
     exitRoom();
-  } else if (t.matches("[data-help]")) $("#help-dialog").showModal();
-  else if (t.matches("[data-recommend]")) openRecommendation();
+  } else if (t.matches("[data-recommend]")) openRecommendation();
   else if (t.id === "share-recommendation") shareRecommendation();
   else if (t.id === "download-social-card") downloadRecommendation();
   else if (t.id === "copy-recommendation")
@@ -2179,7 +2166,6 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", () => revealChime.unlock(), {
   once: true,
 });
-$("#help-scoring").innerHTML = scoringGuide();
 if (session) {
   app.className = "shell";
   app.innerHTML =

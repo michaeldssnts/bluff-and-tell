@@ -3361,10 +3361,20 @@ textarea[aria-invalid="true"] {
   margin-top: 8px;
 }
 @media (max-width: 680px) {
+  .site-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .header-right {
+    display: contents;
+  }
   .header-nav {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 0;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    flex-basis: 100%;
+    gap: 12px;
+    order: 10;
   }
   .header-nav .text-button {
     font-size: 0.8rem;
@@ -3372,4 +3382,8 @@ textarea[aria-invalid="true"] {
   .packs-page {
     margin: 32px auto;
   }
+}
+
+.header-nav [aria-current="page"] {
+  color: var(--lime);
 }
