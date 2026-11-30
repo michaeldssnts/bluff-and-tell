@@ -28,6 +28,13 @@ export const QUESTION_PACKS = [
       "100 quirky Christmas questions. Plus festive photos, doodles and Santa laughs.",
     badge: "Free this festive season",
   },
+  {
+    id: "house-party",
+    label: "House Party",
+    description:
+      "Move, mime and make a scene. 40 active questions, plus poses, doodles and silly sounds. Ages 9+.",
+    badge: "Always free · Ages 9+",
+  },
 ];
 export function formatMinutes(minutes) {
   if (minutes < 60) return `${minutes} min`;

@@ -41,7 +41,7 @@ export function scoringGuide(mode = "mixed") {
       "For each vote your doodle gets.",
       "doodles",
     ],
-    ["mic", "+2", "Jingle vote", "For each vote your advert gets.", "audio"],
+    ["mic", "+2", "Audio vote", "For each vote your clip gets.", "audio"],
   ];
   const cards = [
     ...(["classic", "mixed"].includes(mode) ? truth : []),

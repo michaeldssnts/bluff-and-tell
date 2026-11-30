@@ -3387,3 +3387,24 @@ textarea[aria-invalid="true"] {
 .header-nav [aria-current="page"] {
   color: var(--lime);
 }
+
+.activity-card {
+  padding: 20px;
+  margin: 18px 0 26px;
+  border: 2px solid var(--lime);
+  border-radius: 18px;
+  background: var(--panel);
+  text-align: left;
+}
+.activity-card p {
+  font-size: clamp(1.25rem, 4vw, 1.7rem);
+  font-weight: 800;
+  margin: 10px 0;
+  color: var(--ink);
+}
+.activity-card small {
+  color: var(--muted);
+}
+.pack-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}

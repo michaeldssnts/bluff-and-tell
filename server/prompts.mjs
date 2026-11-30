@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { EXTRA_PROMPTS } from "./extra-prompts.mjs";
+import { HOUSE_PARTY_PROMPTS } from "./house-party-prompts.mjs";
 import { CHRISTMAS_PROMPTS } from "./christmas-prompts.mjs";
 
 export const PROMPTS = [
@@ -263,6 +264,8 @@ export function normalisePromptHistory(value) {
 export function promptPoolForPlayer(player, room) {
   if (room?.flowVersion === 2 && room.settings.questionPack === "christmas")
     return CHRISTMAS_PROMPTS;
+  if (room?.flowVersion === 2 && room.settings.questionPack === "house-party")
+    return HOUSE_PARTY_PROMPTS;
   // New games share one question bank. Employment history is not required.
   if (room?.flowVersion === 2)
     return PROMPTS.filter((p) => p.id !== "first-job");
@@ -312,4 +315,8 @@ export function promptsForPlayer(player, room) {
 }
 
 PROMPTS.push(...EXTRA_PROMPTS);
-export const ALL_PROMPTS = [...PROMPTS, ...CHRISTMAS_PROMPTS];
+export const ALL_PROMPTS = [
+  ...PROMPTS,
+  ...CHRISTMAS_PROMPTS,
+  ...HOUSE_PARTY_PROMPTS,
+];

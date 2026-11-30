@@ -189,7 +189,7 @@ function demoNote() {
   return room.demo
     ? '<div class="note demo">' +
         icon("sparkles") +
-        " <strong>Solo demo.</strong> You + 3 bluffing bots. Bring real humans for photos, doodles and jingles.</div>"
+        " <strong>Solo demo.</strong> You + 3 bluffing bots. Bring real humans for photos, doodles and sounds.</div>"
     : "";
 }
 function home() {
@@ -217,7 +217,7 @@ function controlsContent() {
         : "") +
       '<p class="muted center" style="font-size:.8rem;margin:18px 0">Your choices stay private until the reveal. Your host can skip ahead if someone steps away.</p>'
     );
-  return `<div class="host-controls">${room.deadline || room.pausedRemaining !== null ? `<button class="button secondary small" data-action="pause">${icon(room.pausedRemaining !== null ? "play" : "pause", 15)} ${room.pausedRemaining !== null ? "Resume" : "Pause"}</button>` : ""}${["reading", "discussion", "story"].includes(room.phase) ? '<button class="button secondary small" data-action="extend">' + icon("plus", 15) + " Add a minute</button>" : ""}${["reading", "discussion", "voting", "story", "posing", "copying", "drawing", "recording", "judging"].includes(room.phase) ? `<button class="button soft small" data-action="next" ${room.pausedRemaining !== null ? "disabled" : ""}>${room.phase === "posing" ? "Skip this face-off" : room.phase === "recording" ? "Close jingles and start voting" : room.phase === "drawing" ? "Close drawings and start voting" : room.phase === "copying" ? "Close photos and start judging" : room.phase === "judging" ? "Close voting and reveal" : room.phase === "voting" ? (waitingOn().length ? "Close voting and reveal" : "Reveal now") : room.phase === "discussion" ? "Open voting" : room.phase === "reveal" ? "Hear the story" : room.phase === "story" ? "Next question" : "Start discussion"}</button>` : ""}${
+  return `<div class="host-controls">${room.deadline || room.pausedRemaining !== null ? `<button class="button secondary small" data-action="pause">${icon(room.pausedRemaining !== null ? "play" : "pause", 15)} ${room.pausedRemaining !== null ? "Resume" : "Pause"}</button>` : ""}${["reading", "discussion", "story"].includes(room.phase) ? '<button class="button secondary small" data-action="extend">' + icon("plus", 15) + " Add a minute</button>" : ""}${["reading", "discussion", "voting", "story", "posing", "copying", "drawing", "recording", "judging"].includes(room.phase) ? `<button class="button soft small" data-action="next" ${room.pausedRemaining !== null ? "disabled" : ""}>${room.phase === "posing" ? "Skip this face-off" : room.phase === "recording" ? "Close audio and start voting" : room.phase === "drawing" ? "Close drawings and start voting" : room.phase === "copying" ? "Close photos and start judging" : room.phase === "judging" ? "Close voting and reveal" : room.phase === "voting" ? (waitingOn().length ? "Close voting and reveal" : "Reveal now") : room.phase === "discussion" ? "Open voting" : room.phase === "reveal" ? "Hear the story" : room.phase === "story" ? "Next question" : "Start discussion"}</button>` : ""}${
     room.players.some((p) => p.id !== room.me && !p.bot)
       ? `<label for="host-transfer" class="host-transfer-label">Hand over hosting</label><select class="host-transfer" id="host-transfer" data-transfer><option value="">Choose a player…</option>${room.players
           .filter((p) => p.id !== room.me && !p.bot)
@@ -235,7 +235,7 @@ function lobby() {
   const needsProfiles =
     room.flowVersion !== 2 &&
     room.players.some((p) => p.profileReady === false);
-  return `${header()}<main id="main" class="pulse"><div class="game-head"><div><span class="eyebrow">GOOD COMPANY. RIDICULOUS ROUNDS.</span><h1>The room is yours.</h1><p>${isHost() ? "Grab your people. Pick your chaos. Let’s go." : "You’re in. Your host is rounding up the suspects."}</p></div><span class="pill lime">${icon("users", 16)} ${room.players.length}/${MAX_PLAYERS} players</span></div>${demoNote()}${room.flowVersion === 2 ? "" : roomProfile()}<div class="game-layout"><div><section class="room-invite"><span class="eyebrow">YOUR INVITE CODE</span><div class="room-code">${esc(room.code)}</div><p>One phone each. Send them the link.</p><div class="invite-actions"><button class="button" data-copy-link>${icon("link", 15)} Copy invite link</button><button class="button secondary" data-copy-code>${icon("copy", 15)} Copy code</button>${isHost() && !room.demo ? `<button class="button secondary" type="button" data-show-qr>${icon("phone", 15)} Show QR code</button>` : ""}</div></section><section class="panel"><div class="panel-title"><h2>Your people</h2>${isHost() ? `<button class="text-button" data-action="lock">${icon("lock", 15)} ${room.locked ? "Unlock lobby" : "Lock lobby"}</button>` : ""}</div>${roster()}${room.players.length < MAX_PLAYERS ? `<div class="empty-slot"><span class="avatar">+</span>${room.players.length < MIN_PLAYERS ? `${MIN_PLAYERS - room.players.length} more ${room.players.length === 2 ? "human" : "humans"} needed. Share that invite!` : "There’s room for more questionable characters."}</div>` : ""}</section></div><section class="panel"><div class="panel-title"><h2>${icon("shuffle", 19)} Choose your game</h2><span class="pill purple">${isHost() ? "Host controls" : "Game settings"}</span></div>${room.flowVersion === 2 ? `<div class="pack-picker" role="group" aria-labelledby="pack-picker-label"><span id="pack-picker-label" class="eyebrow">PICK YOUR QUESTION PACK</span><div class="pack-cards">${QUESTION_PACKS.map((pack) => `<button type="button" class="pack-card ${(settings.questionPack ?? "original") === pack.id ? "selected" : ""}" data-pack="${pack.id}" aria-pressed="${(settings.questionPack ?? "original") === pack.id}" ${!isHost() ? "disabled" : ""}><span class="pack-badge">${pack.badge}</span><strong>${pack.id === "christmas" ? "🎄 " : ""}${pack.label}</strong><small>${pack.description}</small></button>`).join("")}</div></div>` : ""}<div class="settings-grid"><div class="field-row"><label for="game-mode">Game type<small>${room.demo ? "Text only. You and three bluffing bots." : (GAME_TYPES.find((type) => type.id === settings.mode) ?? GAME_TYPES[1]).description}</small></label><select id="game-mode" data-mode ${!isHost() || room.demo ? "disabled" : ""}>${GAME_TYPES.map(({ id, label }) => `<option value="${id}" ${(settings.mode ?? "classic") === id ? "selected" : ""}>${label}</option>`).join("")}</select></div><div class="field-row"><label id="game-length-label"${room.flowVersion === 2 ? "" : ' for="game-length"'}>Pick your chaos<small>Questions for the whole room.</small></label>${
+  return `${header()}<main id="main" class="pulse"><div class="game-head"><div><span class="eyebrow">GOOD COMPANY. RIDICULOUS ROUNDS.</span><h1>The room is yours.</h1><p>${isHost() ? "Grab your people. Pick your chaos. Let’s go." : "You’re in. Your host is rounding up the suspects."}</p></div><span class="pill lime">${icon("users", 16)} ${room.players.length}/${MAX_PLAYERS} players</span></div>${demoNote()}${room.flowVersion === 2 ? "" : roomProfile()}<div class="game-layout"><div><section class="room-invite"><span class="eyebrow">YOUR INVITE CODE</span><div class="room-code">${esc(room.code)}</div><p>One phone each. Send them the link.</p><div class="invite-actions"><button class="button" data-copy-link>${icon("link", 15)} Copy invite link</button><button class="button secondary" data-copy-code>${icon("copy", 15)} Copy code</button>${isHost() && !room.demo ? `<button class="button secondary" type="button" data-show-qr>${icon("phone", 15)} Show QR code</button>` : ""}</div></section><section class="panel"><div class="panel-title"><h2>Your people</h2>${isHost() ? `<button class="text-button" data-action="lock">${icon("lock", 15)} ${room.locked ? "Unlock lobby" : "Lock lobby"}</button>` : ""}</div>${roster()}${room.players.length < MAX_PLAYERS ? `<div class="empty-slot"><span class="avatar">+</span>${room.players.length < MIN_PLAYERS ? `${MIN_PLAYERS - room.players.length} more ${room.players.length === 2 ? "human" : "humans"} needed. Share that invite!` : "There’s room for more questionable characters."}</div>` : ""}</section></div><section class="panel"><div class="panel-title"><h2>${icon("shuffle", 19)} Choose your game</h2><span class="pill purple">${isHost() ? "Host controls" : "Game settings"}</span></div>${room.flowVersion === 2 ? `<div class="pack-picker" role="group" aria-labelledby="pack-picker-label"><span id="pack-picker-label" class="eyebrow">PICK YOUR QUESTION PACK</span><div class="pack-cards">${QUESTION_PACKS.map((pack) => `<button type="button" class="pack-card ${(settings.questionPack ?? "original") === pack.id ? "selected" : ""}" data-pack="${pack.id}" aria-pressed="${(settings.questionPack ?? "original") === pack.id}" ${!isHost() ? "disabled" : ""}><span class="pack-badge">${pack.badge}</span><strong>${pack.id === "christmas" ? "🎄 " : ""}${pack.label}</strong><small>${pack.description}</small></button>`).join("")}</div></div>` : ""}${settings.questionPack === "house-party" ? '<p class="note">Move together, then bluff and vote. Ages 9+. Seated moves count. Clear a little space; skip or adapt anything uncomfortable. Party Mix adds poses, doodles and sounds.</p>' : ""}<div class="settings-grid"><div class="field-row"><label for="game-mode">Game type<small>${room.demo ? "Text only. You and three bluffing bots." : (GAME_TYPES.find((type) => type.id === settings.mode) ?? GAME_TYPES[1]).description}</small></label><select id="game-mode" data-mode ${!isHost() || room.demo ? "disabled" : ""}>${GAME_TYPES.map(({ id, label }) => `<option value="${id}" ${(settings.mode ?? "classic") === id ? "selected" : ""}>${label}</option>`).join("")}</select></div><div class="field-row"><label id="game-length-label"${room.flowVersion === 2 ? "" : ' for="game-length"'}>Pick your chaos<small>Questions for the whole room.</small></label>${
     room.flowVersion === 2
       ? `<div class="length-buckets" role="group" aria-labelledby="game-length-label">${GAME_LENGTHS.map((n, i) => `<button type="button" class="length-bucket ${settings.totalRounds === n ? "selected" : ""}" data-length="${n}" aria-pressed="${settings.totalRounds === n}" ${!isHost() ? "disabled" : ""}><strong>${n}</strong><span>${["Quick giggles", "Just right", "Big laughs", "Full chaos"][i]}</span><small>~${formatMinutes(estimateMinutes(n, room.players.length < MIN_PLAYERS ? 4 : room.players.length))}</small></button>`).join("")}</div>`
       : `<select id="game-length" data-setting="questionsPerPlayer" ${!isHost() ? "disabled" : ""}><option value="1" ${settings.questionsPerPlayer === 1 ? "selected" : ""}>Quick game</option><option value="2" ${settings.questionsPerPlayer === 2 ? "selected" : ""}>Full game</option></select>`
@@ -305,15 +305,20 @@ function answerField(p, kind, d) {
     err = fieldErrors[id];
   return `<div class="answer-field"><label class="${kind}-label" for="${id}">${icon(kind === "truth" ? "check" : "eye", 15)} ${kind === "truth" ? "The truth" : "The convincing lie"}</label><textarea id="${id}" data-prompt="${p.id}" data-kind="${kind}" maxlength="120" required aria-describedby="${id}-msg" ${err ? 'aria-invalid="true"' : ""} ${room.submitted ? "disabled" : ""}>${esc(d[p.id]?.[kind] ?? "")}</textarea><div class="field-foot"><span class="field-error" id="${id}-msg" role="alert" ${err ? "" : "hidden"}>${err ? esc(err) : ""}</span><span class="char-count"><span data-count-for="${id}">${(d[p.id]?.[kind] ?? "").length}</span>/120</span></div></div>`;
 }
+function activityCard() {
+  return room.question?.activity
+    ? `<section class="activity-card" aria-label="Everyone's activity"><span class="eyebrow">EVERYONE TRY THIS · 10 SECONDS</span><p>${esc(room.question.activity)}</p><small>Seated or standing. Small moves count. Adapt it or sit one out.</small></section>`
+    : "";
+}
 function simpleWriting() {
   const q = room.question,
     featured = person(q.playerId);
   if (q.playerId !== room.me)
-    return `${header()}<main id="main" class="simple-round"><section class="round-wait center"><span class="pill purple">${esc(featured.name)}’s turn</span><h1>Bluff in progress.</h1><p>Your vote’s up next.</p></section></main>${footer()}`;
+    return `${header()}<main id="main" class="simple-round"><section class="round-wait center"><span class="pill purple">${esc(featured.name)}’s turn</span>${q.activity ? `${activityCard()}<h1>Move first. Guess next.</h1><p>${esc(featured.name)} is picking their answer.</p>` : "<h1>Bluff in progress.</h1><p>Your vote’s up next.</p>"}</section></main>${footer()}`;
   const p = room.prompts[0],
     draft = getDraft();
   const extra = room.ownAnswers.find((a) => a.promptId === p.id)?.decoys;
-  return `${header()}<main id="main" class="simple-round"><span class="pill lime">${room.settings.questionPack === "christmas" ? "🎄 Christmas Chaos · Your turn" : "Your turn"}</span><h1 class="round-question">${esc(p.title)}</h1><form id="answers-form" novalidate><section class="panel answer-panel"><div class="answer-fields">${answerField(p, "truth", draft)}${answerField(p, "lie", draft)}</div>${extra ? `<details class="game-extras"><summary>Check the extra lies</summary><div class="decoy-options">${extra.map((text) => `<span>${esc(text)}</span>`).join("")}</div><button class="text-button" type="button" data-reroll="${p.id}">Swap extra lies</button></details>` : ""}</section><div class="save-strip"><span class="save-status" id="save-status">${esc(saveMessage)}</span><button class="button primary full round-primary" type="submit">Let them guess ${icon("play", 20)}</button></div></form>${controls()}</main>${footer()}`;
+  return `${header()}<main id="main" class="simple-round"><span class="pill lime">${room.settings.questionPack === "christmas" ? "🎄 Christmas Chaos · Your turn" : room.settings.questionPack === "house-party" ? "House Party · Your turn" : "Your turn"}</span>${activityCard()}<h1 class="round-question">${esc(p.title)}</h1><form id="answers-form" novalidate><section class="panel answer-panel"><div class="answer-fields">${answerField(p, "truth", draft)}${answerField(p, "lie", draft)}</div>${extra ? `<details class="game-extras"><summary>Check the extra lies</summary><div class="decoy-options">${extra.map((text) => `<span>${esc(text)}</span>`).join("")}</div><button class="text-button" type="button" data-reroll="${p.id}">Swap extra lies</button></details>` : ""}</section><div class="save-strip"><span class="save-status" id="save-status">${esc(saveMessage)}</span><button class="button primary full round-primary" type="submit">Let them guess ${icon("play", 20)}</button></div></form>${controls()}</main>${footer()}`;
 }
 function writing() {
   if (room.flowVersion === 2) return simpleWriting();
@@ -537,7 +542,7 @@ function gameSummary(settings) {
     const mix = partyMixCounts(count, true, room.mixGameNumber ?? 0);
     const breakdown =
       (settings.mode ?? "classic") === "mixed"
-        ? `${mix.truth} text · ${mix.face} photo · ${mix.doodle} doodle · ${mix.audio} jingle. `
+        ? `${mix.truth} text · ${mix.face} photo · ${mix.doodle} doodle · ${mix.audio} audio. `
         : "";
     const textTurns = settings.mode === "mixed" ? mix.truth : count;
     const fairLength = GAME_LENGTHS.find(
@@ -1000,6 +1005,7 @@ function doodleScreen() {
     .join("")}</div></main>${footer()}`;
 }
 function faceScreen() {
+  const activePack = room.settings.questionPack === "house-party";
   const q = room.question,
     poser = person(q.playerId),
     mine = q.playerId === room.me,
@@ -1007,9 +1013,11 @@ function faceScreen() {
     myShot = shots.includes(room.me);
   const labels = {
     posing: mine
-      ? "Your turn to pull a face"
-      : `${poser.name} is pulling a face`,
-    copying: "Copy that face",
+      ? activePack
+        ? "Strike a silly pose"
+        : "Your turn to pull a face"
+      : `${poser.name} is ${activePack ? "striking a pose" : "pulling a face"}`,
+    copying: activePack ? "Copy that pose" : "Copy that face",
     judging: "Pick the best copy",
     reveal: "And the best copy is…",
   };
@@ -1023,14 +1031,14 @@ function faceScreen() {
   let body = "";
   if (room.phase === "posing")
     body = mine
-      ? `<div class="face-cta"><p>${esc(q.title)}</p>${photoButton("Snap your face")}</div>`
-      : `<div class="face-wait">${avatar(poser)}<p><strong>${esc(poser.name)}</strong> is pulling their silliest face. You’re copying next.</p></div>`;
+      ? `<div class="face-cta"><p>${esc(q.title)}</p>${photoButton(activePack ? "Snap your pose" : "Snap your face")}</div>`
+      : `<div class="face-wait">${avatar(poser)}<p><strong>${esc(poser.name)}</strong> is ${activePack ? "striking a silly pose" : "pulling their silliest face"}. You’re copying next.</p></div>`;
   if (room.phase === "copying")
     body = `<div class="face-target">${facePhoto(q.playerId, `${esc(poser.name)}’s face`, "target")}</div>${
       mine
         ? `<p class="phase-message center">Your work here is done. Watch them try.</p>`
         : photoDraft.matches(photoContext()) || !myShot
-          ? `<p class="phase-message center">Copy that face.</p>${photoButton("Snap your copy")}`
+          ? `<p class="phase-message center">${activePack ? "Copy that pose. Seated is great." : "Copy that face."}</p>${photoButton("Snap your copy")}`
           : `<div class="face-mine">${facePhoto(room.me, "Your copy")}<div><p class="next-status">${icon("check", 17)} Copy sent!</p><button class="button secondary full" type="button" data-take-photo ${photoBusy ? "disabled" : ""}>${icon("camera", 18)} Retake my copy</button></div></div>`
     }${waitingChips(
       copierIds().filter((id) => !shots.includes(id)),
@@ -1062,7 +1070,7 @@ function faceScreen() {
   }
   if (room.phase === "reveal")
     body = `<div class="face-target">${facePhoto(q.playerId, `${esc(poser.name)}’s face`, "target")}</div>${faceResults()}${nextPanel()}`;
-  return `${header()}<main id="main" class="question-stage pulse">${demoNote()}<div class="status-banner"><div><span class="eyebrow" style="margin:0 0 5px">FACE OFF</span><strong>${esc(labels[room.phase] ?? "")}</strong></div>${count ? `<span class="timer vote-count">${count}</span>` : ""}</div>${room.pausedRemaining !== null ? '<div class="note warning">Game paused. Take a breath. The host will resume when everyone is ready.</div>' : ""}${room.flowVersion === 2 ? "" : profileCard()}<section class="question-card face-card"><div class="question-topline"><div class="subject">${avatar(poser)}<div class="subject-details"><strong>${esc(poser.name)}${mine ? " (you)" : ""}</strong><small>Pulls the face. Everyone copies it.</small></div></div><span class="pill purple">${icon("camera", 14)} Face off</span></div>${body}${controls()}</section><div class="mini-scoreboard">${[
+  return `${header()}<main id="main" class="question-stage pulse">${demoNote()}<div class="status-banner"><div><span class="eyebrow" style="margin:0 0 5px">${activePack ? "POSE OFF" : "FACE OFF"}</span><strong>${esc(labels[room.phase] ?? "")}</strong></div>${count ? `<span class="timer vote-count">${count}</span>` : ""}</div>${room.pausedRemaining !== null ? '<div class="note warning">Game paused. Take a breath. The host will resume when everyone is ready.</div>' : ""}${room.flowVersion === 2 ? "" : profileCard()}<section class="question-card face-card"><div class="question-topline"><div class="subject">${avatar(poser)}<div class="subject-details"><strong>${esc(poser.name)}${mine ? " (you)" : ""}</strong><small>${activePack ? "Sets the pose. Everyone copies it." : "Pulls the face. Everyone copies it."}</small></div></div><span class="pill purple">${icon("camera", 14)} ${activePack ? "Pose off" : "Face off"}</span></div>${body}${controls()}</section><div class="mini-scoreboard">${[
     ...room.players,
   ]
     .sort((a, b) => b.score - a.score)
@@ -1102,10 +1110,11 @@ const audioOf = (id) =>
 function audioPlayer(src, label) {
   return src
     ? `<audio controls preload="none" src="${esc(src)}" aria-label="${esc(label)}"></audio>`
-    : '<p class="muted">Loading jingle…</p>';
+    : '<p class="muted">Loading clip…</p>';
 }
 function audioScreen() {
   const christmas = room.settings.questionPack === "christmas";
+  const houseParty = room.settings.questionPack === "house-party";
   const q = room.question,
     ids = room.clipIds ?? [],
     skipped = room.audioSkippedIds ?? [],
@@ -1115,7 +1124,7 @@ function audioScreen() {
   if (room.phase === "recording") {
     const recording = jingle.status === "recording",
       working = ["asking", "processing"].includes(jingle.status);
-    body = `<p class="jingle-hint">${christmas ? "Give us your silliest Santa laugh. Ho, ho, ho! Five seconds." : "Give it a catchy line. Sing it or say it. Five seconds."}</p>${jingle.error ? `<p class="field-error" role="alert">${esc(jingle.error)}</p>` : ""}${jingle.draft ? `<div class="jingle-preview">${audioPlayer(jingle.draft, "Your audio preview")}</div><button class="button primary full round-primary" data-jingle="send" ${busy ? "disabled" : ""}>Send my ${christmas ? "Santa laugh" : "jingle"}</button><button class="text-button" data-jingle="record">Record again</button>` : sent ? `<div class="jingle-preview">${audioPlayer(audioOf(room.me), "Your submitted clip")}</div><p class="next-status">Clip sent. Waiting for the crew.</p><button class="text-button" data-jingle="record">Record again</button>` : skipped.includes(room.me) ? '<p class="next-status">Sitting this one out. You can still vote.</p><button class="button secondary full" data-jingle="record">Record a clip instead</button>' : `<button class="button primary full round-primary ${recording ? "is-recording" : ""}" data-jingle="${recording ? "stop" : "record"}" ${working ? "disabled" : ""}>${recording ? 'Stop · <span id="jingle-seconds">5</span>s' : jingle.status === "asking" ? "Allow your microphone…" : jingle.status === "processing" ? "Getting your clip ready…" : "Record my clip"}</button>`}${!ready && !recording && !working && !jingle.draft ? '<button class="text-button jingle-skip" data-jingle="skip">Skip my clip</button>' : ""}<p class="muted center">${ids.length + skipped.length}/${room.players.length} ready</p>`;
+    body = `<p class="jingle-hint">${christmas ? "Give us your silliest Santa laugh. Ho, ho, ho! Five seconds." : houseParty ? "Try the mime, then make the sound. Five seconds. Your voice is all you need." : "Give it a catchy line. Sing it or say it. Five seconds."}</p>${jingle.error ? `<p class="field-error" role="alert">${esc(jingle.error)}</p>` : ""}${jingle.draft ? `<div class="jingle-preview">${audioPlayer(jingle.draft, "Your audio preview")}</div><button class="button primary full round-primary" data-jingle="send" ${busy ? "disabled" : ""}>Send my ${christmas ? "Santa laugh" : houseParty ? "sound" : "jingle"}</button><button class="text-button" data-jingle="record">Record again</button>` : sent ? `<div class="jingle-preview">${audioPlayer(audioOf(room.me), "Your submitted clip")}</div><p class="next-status">Clip sent. Waiting for the crew.</p><button class="text-button" data-jingle="record">Record again</button>` : skipped.includes(room.me) ? '<p class="next-status">Sitting this one out. You can still vote.</p><button class="button secondary full" data-jingle="record">Record a clip instead</button>' : `<button class="button primary full round-primary ${recording ? "is-recording" : ""}" data-jingle="${recording ? "stop" : "record"}" ${working ? "disabled" : ""}>${recording ? 'Stop · <span id="jingle-seconds">5</span>s' : jingle.status === "asking" ? "Allow your microphone…" : jingle.status === "processing" ? "Getting your clip ready…" : "Record my clip"}</button>`}${!ready && !recording && !working && !jingle.draft ? '<button class="text-button jingle-skip" data-jingle="skip">Skip my clip</button>' : ""}<p class="muted center">${ids.length + skipped.length}/${room.players.length} ready</p>`;
   } else {
     const revealed = room.phase === "reveal",
       result = room.result;
@@ -1128,16 +1137,16 @@ function audioScreen() {
           label = revealed
             ? person(id).name
             : own
-              ? "Your jingle"
+              ? "Your clip"
               : `Jingle ${index + 1}`;
         const canVote = ids.some((entry) => entry !== room.me);
-        return `<article class="jingle-entry ${chosen ? "chosen" : ""}"><strong>${esc(label)}</strong>${audioPlayer(audioOf(id), label)}${revealed ? `<span class="points">+${(result?.tally[id] ?? 0) * 2} <small>· ${result?.tally[id] ?? 0} ${(result?.tally[id] ?? 0) === 1 ? "vote" : "votes"}</small></span>` : own ? "<small>Your masterpiece. No self-voting.</small>" : canVote ? `<button class="button ${chosen ? "primary" : "secondary"} full" data-face-vote="${id}" aria-pressed="${chosen}">${chosen ? "Your vote ✓" : `Vote for this ${christmas ? "Santa laugh" : "jingle"}`}</button>` : ""}</article>`;
+        return `<article class="jingle-entry ${chosen ? "chosen" : ""}"><strong>${esc(label)}</strong>${audioPlayer(audioOf(id), label)}${revealed ? `<span class="points">+${(result?.tally[id] ?? 0) * 2} <small>· ${result?.tally[id] ?? 0} ${(result?.tally[id] ?? 0) === 1 ? "vote" : "votes"}</small></span>` : own ? "<small>Your masterpiece. No self-voting.</small>" : canVote ? `<button class="button ${chosen ? "primary" : "secondary"} full" data-face-vote="${id}" aria-pressed="${chosen}">${chosen ? "Your vote ✓" : `Vote for this ${christmas ? "Santa laugh" : houseParty ? "sound" : "jingle"}`}</button>` : ""}</article>`;
       })
       .join(
         "",
       )}</div>${revealed ? nextPanel() : room.deadline ? '<p class="next-status">Votes in. Drum roll…</p>' : '<p class="muted center">' + room.votedCount + " votes in</p>"}`;
   }
-  return `${header()}<main id="main" class="simple-round audio-round"><span class="pill pink">${christmas ? "Santa Says" : "Tiny Jingle"}</span><h1 class="round-question">${esc(q.title)}</h1>${body}${controls()}</main>${footer()}`;
+  return `${header()}<main id="main" class="simple-round audio-round"><span class="pill pink">${christmas ? "Santa Says" : houseParty ? "House Sounds" : "Tiny Jingle"}</span><h1 class="round-question">${esc(q.title)}</h1>${body}${controls()}</main>${footer()}`;
 }
 function questionScreen() {
   if (room.question?.type === "audio") return audioScreen();
@@ -1831,8 +1840,8 @@ async function shareVictory() {
     tie = won && players.filter((p) => p.score === mine.score).length > 1,
     url = new URL("/", await inviteOriginPromise).href,
     text = won
-      ? `I just won Bluff & Tell with ${mine.score} ${mine.score === 1 ? "point" : "points"}. Bluffs, photos, doodles and jingles. Think you can beat me?`
-      : `I came #${rank} in Bluff & Tell with ${mine.score} ${mine.score === 1 ? "point" : "points"}. Bluffs, photos, doodles and jingles. Rematch?`;
+      ? `I just won Bluff & Tell with ${mine.score} ${mine.score === 1 ? "point" : "points"}. Bluffs, photos, doodles and sounds. Think you can beat me?`
+      : `I came #${rank} in Bluff & Tell with ${mine.score} ${mine.score === 1 ? "point" : "points"}. Bluffs, photos, doodles and sounds. Rematch?`;
   let file = null;
   try {
     const canvas = document.createElement("canvas");

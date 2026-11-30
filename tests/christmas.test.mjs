@@ -39,8 +39,8 @@ function setup(mode = "classic", length = 30, demo = false) {
 test("Christmas pack contains exactly 100 original questions with usable, relevant answer banks", () => {
   assert.equal(CHRISTMAS_PROMPTS.length, 100);
   assert.equal(PROMPTS.length, 100);
-  assert.equal(ALL_PROMPTS.length, 200);
-  assert.equal(new Set(ALL_PROMPTS.map((q) => q.id)).size, 200);
+  assert.equal(ALL_PROMPTS.length, 240);
+  assert.equal(new Set(ALL_PROMPTS.map((q) => q.id)).size, 240);
   assert.equal(
     new Set(CHRISTMAS_PROMPTS.map((q) => q.title.toLowerCase())).size,
     100,
@@ -64,7 +64,7 @@ test("Christmas pack contains exactly 100 original questions with usable, releva
   }
   assert.deepEqual(
     QUESTION_PACKS.map((p) => p.id),
-    ["original", "christmas"],
+    ["original", "christmas", "house-party"],
   );
 });
 test("Christmas text games stay entirely in the pack, rotate history, and hide other players answers", () => {

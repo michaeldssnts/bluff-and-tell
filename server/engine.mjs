@@ -1,4 +1,9 @@
 import {
+  HOUSE_PARTY_DOODLES,
+  HOUSE_PARTY_PHOTOS,
+  HOUSE_PARTY_AUDIO,
+} from "./house-party-prompts.mjs";
+import {
   jingleDuration,
   MAX_AUDIO_DATA_LENGTH,
 } from "../public/audio-format.js";
@@ -278,12 +283,12 @@ function buildQuestion(p, answer) {
 const modeOf = (room) => room.settings.mode ?? "classic";
 const hasChild = (room) => room.players.some((p) => p.ageGroup === "child");
 // A face-off round: one player pulls a face, everyone else copies it, the room votes on the best copy.
-function faceQuestion(p, used = new Set(), christmas = false) {
+function faceQuestion(p, used = new Set(), pack = "original") {
   let title = `Copy ${p.name}’s face`;
-  if (christmas) {
+  if (["christmas", "house-party"].includes(pack)) {
+    const bank = pack === "house-party" ? HOUSE_PARTY_PHOTOS : CHRISTMAS_PHOTOS;
     const template =
-      shuffle(CHRISTMAS_PHOTOS.filter((t) => !used.has(t)))[0] ??
-      shuffle(CHRISTMAS_PHOTOS)[0];
+      shuffle(bank.filter((t) => !used.has(t)))[0] ?? shuffle(bank)[0];
     used.add(template);
     title = template.replace("{name}", p.name);
   }
@@ -295,8 +300,13 @@ function faceQuestion(p, used = new Set(), christmas = false) {
   };
 }
 // A doodle round: everyone draws the same prompt about one player; the room votes for the funniest.
-function doodleQuestion(p, used = new Set(), christmas = false) {
-  const bank = christmas ? CHRISTMAS_DOODLES : DOODLE_PROMPTS;
+function doodleQuestion(p, used = new Set(), pack = "original") {
+  const bank =
+    pack === "house-party"
+      ? HOUSE_PARTY_DOODLES
+      : pack === "christmas"
+        ? CHRISTMAS_DOODLES
+        : DOODLE_PROMPTS;
   const fresh = bank.filter((t) => !used.has(t)),
     template = shuffle(fresh.length ? fresh : bank)[0];
   used.add(template);
@@ -321,11 +331,11 @@ const JINGLE_PRODUCTS = [
   "a spa for stressed potatoes",
   "a doorbell for a tent",
 ];
-function audioQuestion(player, used, christmas = false) {
-  if (christmas) {
+function audioQuestion(player, used, pack = "original") {
+  if (["christmas", "house-party"].includes(pack)) {
+    const bank = pack === "house-party" ? HOUSE_PARTY_AUDIO : CHRISTMAS_AUDIO;
     const title =
-      shuffle(CHRISTMAS_AUDIO.filter((t) => !used.has(t)))[0] ??
-      shuffle(CHRISTMAS_AUDIO)[0];
+      shuffle(bank.filter((t) => !used.has(t)))[0] ?? shuffle(bank)[0];
     used.add(title);
     return { id: id(), type: "audio", playerId: player.id, title };
   }
@@ -353,7 +363,7 @@ export function enableSimpleFlow(room) {
 function startSimpleGame(room, now) {
   const used = new Set(),
     mode = modeOf(room);
-  const christmas = room.settings.questionPack === "christmas";
+  const pack = room.settings.questionPack ?? "original";
   const count = room.settings.totalRounds ?? 10;
   const ids = room.players.map((p) => p.id);
   room.fairOrder = (room.fairOrder ?? (room.demo ? ids : shuffle(ids))).filter(
@@ -374,9 +384,9 @@ function startSimpleGame(room, now) {
   let truthIndex = 0;
   room.queue = plan.rounds.map(({ type, playerId }) => {
     const player = room.players.find((p) => p.id === playerId);
-    if (type === "face") return faceQuestion(player, used, christmas);
-    if (type === "doodle") return doodleQuestion(player, used, christmas);
-    if (type === "audio") return audioQuestion(player, used, christmas);
+    if (type === "face") return faceQuestion(player, used, pack);
+    if (type === "doodle") return doodleQuestion(player, used, pack);
+    if (type === "audio") return audioQuestion(player, used, pack);
     const prompt = pool[truthIndex++ % pool.length];
     return {
       id: id(),
@@ -384,6 +394,7 @@ function startSimpleGame(room, now) {
       playerId: player.id,
       promptId: prompt.id,
       title: prompt.title,
+      ...(prompt.activity ? { activity: prompt.activity } : {}),
       options: [],
     };
   });
@@ -638,7 +649,7 @@ export function apply(room, token, action, data = {}, now = Date.now()) {
           fail(
             room.flowVersion === 2 &&
               QUESTION_PACKS.some((pack) => pack.id === value),
-            "Pick The Original or Christmas Chaos.",
+            "Pick an available question pack.",
           );
           room.settings.questionPack = value;
           room.players.forEach((p) => {
@@ -1123,6 +1134,7 @@ export function snapshot(room, token, now = Date.now()) {
             playerId: q.playerId,
             promptId: q.promptId,
             title: q.title,
+            ...(q.activity ? { activity: q.activity } : {}),
             type: q.type ?? "truth",
             options: (q.options ?? []).map(({ id, text }) => ({ id, text })),
             number: room.questionIndex + 1,
