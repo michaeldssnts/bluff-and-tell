@@ -79,7 +79,7 @@ test("names are case-insensitively unique; rooms reject joins once started", () 
 });
 test("host permissions and minimum player count are enforced server-side", () => {
   const { room, token } = newRoom("Mia", false, at);
-  assert.throws(() => apply(room, token, "start", {}, at), /at least 2/);
+  assert.throws(() => apply(room, token, "start", {}, at), /at least 3/);
   const g = group();
   assert.throws(
     () => apply(g.room, g.tokens[1], "start", {}, at),
@@ -143,7 +143,13 @@ test("pause freezes deadlines, blocks votes, and resume preserves remaining time
     q = g.room.queue[0];
   g.tokens.forEach((t, i) => {
     if (g.room.players[i].id !== q.playerId)
-      apply(g.room, t, "vote", { questionId: q.id, optionId: q.options[0].id }, at);
+      apply(
+        g.room,
+        t,
+        "vote",
+        { questionId: q.id, optionId: q.options[0].id },
+        at,
+      );
   });
   const deadline = g.room.deadline;
   assert.equal(deadline, at + 3000);
@@ -284,12 +290,24 @@ test("voting has no timer and waits for everyone; other phases still catch up", 
   assert.throws(() => apply(g.room, g.tokens[0], "extend", {}, at), /No timer/);
   const q = g.room.queue[0];
   const voters = g.tokens.filter((_, i) => g.room.players[i].id !== q.playerId);
-  apply(g.room, voters[0], "vote", { questionId: q.id, optionId: q.options[0].id }, at);
+  apply(
+    g.room,
+    voters[0],
+    "vote",
+    { questionId: q.id, optionId: q.options[0].id },
+    at,
+  );
   assert.equal(g.room.deadline, null);
   assert.deepEqual(snapshot(g.room, g.tokens[0], at).votedIds, [
     g.room.players[g.tokens.indexOf(voters[0])].id,
   ]);
-  apply(g.room, voters[1], "vote", { questionId: q.id, optionId: q.options[1].id }, at);
+  apply(
+    g.room,
+    voters[1],
+    "vote",
+    { questionId: q.id, optionId: q.options[1].id },
+    at,
+  );
   assert.equal(g.room.deadline, at + 3000);
   tick(g.room, at + 3600000);
   assert.equal(g.room.results.length, 1);
@@ -332,7 +350,13 @@ test("demo bots vote straight away so results show without a timer", () => {
       } else {
         tick(room, at);
         assert.equal(room.deadline, null);
-        apply(room, token, "vote", { questionId: q.id, optionId: q.options[0].id }, at);
+        apply(
+          room,
+          token,
+          "vote",
+          { questionId: q.id, optionId: q.options[0].id },
+          at,
+        );
         assert.equal(room.deadline, at + 3000);
       }
     }
@@ -549,176 +573,98 @@ test("child and teen demo hosts still have exactly three suitable prompts", () =
   }
 });
 
-test("two real players can start without bots or a third player", () => {
-  const { room, token } = newRoom("Spouse A", false, at);
-  const partner = joinRoom(room, "Spouse B", at);
+test("two people wait for a third human before starting", () => {
+  const { room, token } = newRoom("Host", false, at);
+  joinRoom(room, "Guest", at);
+  assert.throws(() => apply(room, token, "start", {}, at), /at least 3/);
+  joinRoom(room, "Third", at);
   apply(room, token, "start", {}, at);
   assert.equal(room.phase, "writing");
-  assert.equal(room.players.length, 2);
-  assert.ok(room.players.every((p) => !p.bot));
-  assert.throws(
-    () => apply(room, partner, "settings", { voting: 45 }, at),
-    /Only the host/,
-  );
+  assert.equal(room.players.length, 3);
+  assert(room.players.every((p) => !p.bot));
 });
-test("a two-player game alternates roles, keeps votes private and scores correctly", () => {
-  const { room, token } = newRoom("Spouse A", false, at),
-    partner = joinRoom(room, "Spouse B", at);
+test("three-player votes stay private, allow changes, and score every round correctly", () => {
+  const { room, tokens } = prepared();
+  for (let round = 0; round < 3; round++) {
+    const q = room.queue[round];
+    const voters = room.players.filter((p) => p.id !== q.playerId);
+    const author = room.players.find((p) => p.id === q.playerId);
+    const truth = q.options.find((o) => o.kind === "truth"),
+      lie = q.options.find((o) => o.kind === "lie");
+    assert.throws(
+      () =>
+        apply(
+          room,
+          author.token,
+          "vote",
+          { questionId: q.id, optionId: truth.id },
+          at,
+        ),
+      /own question/,
+    );
+    apply(
+      room,
+      voters[0].token,
+      "vote",
+      { questionId: q.id, optionId: lie.id },
+      at,
+    );
+    assert.equal(room.deadline, null);
+    apply(
+      room,
+      voters[0].token,
+      "vote",
+      { questionId: q.id, optionId: truth.id },
+      at + 1000,
+    );
+    assert.equal(snapshot(room, author.token, at + 1000).myVote, null);
+    assert.equal(snapshot(room, author.token, at + 1000).result, null);
+    apply(
+      room,
+      voters[1].token,
+      "vote",
+      { questionId: q.id, optionId: truth.id },
+      at + 1000,
+    );
+    assert.equal(room.deadline, at + 4000);
+    tick(room, at + 4000);
+    assert.equal(room.phase, "reveal");
+    for (const token of tokens) apply(room, token, "ready-next", {}, at + 4000);
+  }
+  assert.equal(room.phase, "finished");
+  assert.deepEqual(
+    room.players.map((p) => p.score),
+    [4, 4, 4],
+  );
+  assert.equal(snapshot(room, tokens[0], at + 5000).history.length, 3);
+});
+test("three-player games give every person two questions, including mixed ages", () => {
+  const { room, token } = newRoom("Parent", false, at, "adult");
+  const child = joinRoom(room, "Robin", at, "child"),
+    teen = joinRoom(room, "Teen", at, "teen");
+  apply(room, token, "settings", { questionsPerPlayer: 2 }, at);
   apply(room, token, "start", {}, at);
-  for (const t of [token, partner])
+  for (const t of [token, child, teen])
     apply(
       room,
       t,
       "answers",
       {
-        answers: [
-          {
-            promptId: firstPrompt(room, t),
-            truth: "Working in a cafe",
-            lie: "Walking dogs",
-          },
-        ],
+        answers: snapshot(room, t, at).prompts.map((p) => ({
+          promptId: p.id,
+          truth: "My real answer",
+          lie: "A made-up answer",
+        })),
         submitted: true,
       },
       at,
     );
   begin(room, token);
-  assert.equal(room.queue.length, 2);
-  assert.equal(room.phase, "voting");
-  let q = room.queue[0],
-    when = room.deadline - 10000;
-  const lie = q.options.find((o) => o.kind === "lie"),
-    truth = q.options.find((o) => o.kind === "truth");
-  assert.throws(
-    () =>
-      apply(
-        room,
-        token,
-        "vote",
-        { questionId: q.id, optionId: truth.id },
-        when,
-      ),
-    /own question/,
-  );
-  apply(room, partner, "vote", { questionId: q.id, optionId: lie.id }, when);
-  assert.equal(room.deadline, when + 3000);
-  assert.equal(snapshot(room, token, when).myVote, null);
-  assert.equal(snapshot(room, token, when).result, null);
-  tick(room, room.deadline);
-  // Fooled one person (+1) and nobody spotted the truth (+1).
-  assert.deepEqual(
-    room.players.map((p) => p.score),
-    [2, 0],
-  );
-  // Results stay up until both players tap Next.
-  assert.equal(room.deadline, null);
-  apply(room, token, "ready-next", {}, at);
-  assert.equal(room.phase, "reveal");
-  assert.deepEqual(snapshot(room, partner, at).nextReadyIds, [room.players[0].id]);
-  apply(room, partner, "ready-next", {}, at);
-  assert.equal(room.queue[room.questionIndex].playerId, room.players[1].id);
-  assert.equal(room.phase, "voting");
-  q = room.queue[1];
-  when = room.deadline - 10000;
-  apply(
-    room,
-    token,
-    "vote",
-    {
-      questionId: q.id,
-      optionId: q.options.find((o) => o.kind === "truth").id,
-    },
-    when,
-  );
-  tick(room, room.deadline);
-  assert.deepEqual(
-    room.players.map((p) => p.score),
-    [4, 0],
-  );
-  // The host can skip ahead without waiting for everyone.
-  apply(room, token, "next", {}, at);
-  assert.equal(room.phase, "finished");
-  assert.equal(snapshot(room, partner, room.expiresAt - 1).history.length, 2);
-});
-test("the only voter can change their mind before the shortened deadline", () => {
-  const { room, token } = newRoom("Spouse A", false, at),
-    partner = joinRoom(room, "Spouse B", at);
-  apply(room, token, "start", {}, at);
-  for (const t of [token, partner])
-    apply(
-      room,
-      t,
-      "answers",
-      {
-        answers: [
-          { promptId: firstPrompt(room, t), truth: "Cafe", lie: "Babysitting" },
-        ],
-      },
-      at,
-    );
-  begin(room, token);
-  assert.equal(room.phase, "voting");
-  const q = room.queue[0],
-    when = room.deadline - 10000;
-  apply(
-    room,
-    partner,
-    "vote",
-    { questionId: q.id, optionId: q.options.find((o) => o.kind === "lie").id },
-    when,
-  );
-  apply(
-    room,
-    partner,
-    "vote",
-    {
-      questionId: q.id,
-      optionId: q.options.find((o) => o.kind === "truth").id,
-    },
-    when + 1000,
-  );
-  assert.equal(room.deadline, when + 3000);
-  tick(room, room.deadline);
-  assert.deepEqual(
-    room.players.map((p) => p.score),
-    [0, 2],
-  );
-});
-test("a two-player full game gives each person two questions, including mixed ages", () => {
-  const { room, token } = newRoom("Parent", false, at, "adult"),
-    child = joinRoom(room, "Robin", at, "child");
-  apply(room, token, "settings", { questionsPerPlayer: 2 }, at);
-  apply(room, token, "start", {}, at);
-  for (const t of [token, child]) {
-    const prompts = snapshot(room, t, at).prompts;
-    apply(
-      room,
-      t,
-      "answers",
-      {
-        answers: prompts.map((p) => ({
-          promptId: p.id,
-          truth: "My real answer",
-          lie: "A made-up answer",
-        })),
-      },
-      at,
-    );
-  }
-  begin(room, token);
-  assert.equal(room.queue.length, 4);
-  assert.deepEqual(
-    room.queue.map((q) => q.playerId),
-    [
-      room.players[0].id,
-      room.players[1].id,
-      room.players[0].id,
-      room.players[1].id,
-    ],
-  );
+  assert.equal(room.queue.length, 6);
+  for (const p of room.players)
+    assert.equal(room.queue.filter((q) => q.playerId === p.id).length, 2);
   finish(room, token);
   assert.equal(room.phase, "finished");
-  assert.ok(room.players.every((p) => p.score === 0));
 });
 
 test("the game waits for private age choices after players enter the room", () => {
@@ -726,6 +672,7 @@ test("the game waits for private age choices after players enter the room", () =
     guest = joinRoom(room, "Guest", at, null);
   assert.equal(snapshot(room, guest, at).ageGroup, null);
   assert.deepEqual(snapshot(room, guest, at).prompts, []);
+  joinRoom(room, "Third guest", at, "adult");
   assert.throws(() => apply(room, token, "start", {}, at), /Everyone needs/);
   apply(room, token, "profile", { ageGroup: "adult26" }, at);
   apply(room, guest, "profile", { ageGroup: "teen" }, at);
@@ -739,9 +686,10 @@ test("the game waits for private age choices after players enter the room", () =
 test("all-26-plus rooms get the extra-silly pack and can finish a game", () => {
   const { room, token } = newRoom("Host", false, at, "adult26"),
     guest = joinRoom(room, "Guest", at, "adult26");
+  const third = joinRoom(room, "Third guest", at, "adult26");
   apply(room, token, "start", {}, at);
   assert.equal(room.promptPack, "extra-silly");
-  for (const t of [token, guest]) {
+  for (const t of [token, guest, third]) {
     const view = snapshot(room, t, at);
     assert.equal(view.prompts.length, 3);
     const allowed = new Set(
@@ -764,7 +712,7 @@ test("all-26-plus rooms get the extra-silly pack and can finish a game", () => {
     );
   }
   begin(room, token);
-  assert.equal(room.queue.length, 2);
+  assert.equal(room.queue.length, 3);
   finish(room, token);
   assert.equal(room.phase, "finished");
 });
@@ -824,7 +772,13 @@ test("each question opens straight into voting with no read-only pause", () => {
   assert.equal(g.room.deadline, null);
   const q = g.room.queue[0];
   const voter = g.tokens[g.room.players.findIndex((p) => p.id !== q.playerId)];
-  apply(g.room, voter, "vote", { questionId: q.id, optionId: q.options[0].id }, at);
+  apply(
+    g.room,
+    voter,
+    "vote",
+    { questionId: q.id, optionId: q.options[0].id },
+    at,
+  );
   assert.equal(snapshot(g.room, voter, at).myVote, q.options[0].id);
 });
 
@@ -839,12 +793,18 @@ test("the featured player gets a bonus when nobody spots their truth", () => {
         g.room,
         voters[i],
         "vote",
-        { questionId: q.id, optionId: q.options.find((o) => o.kind === kind).id },
+        {
+          questionId: q.id,
+          optionId: q.options.find((o) => o.kind === kind).id,
+        },
         at,
       ),
     );
     apply(g.room, g.tokens[0], "next", {}, at);
-    return { subject: g.room.players[subject].score, result: g.room.results[0] };
+    return {
+      subject: g.room.players[subject].score,
+      result: g.room.results[0],
+    };
   };
   // Both picked decoys: nobody fooled by the lie, but nobody spotted the truth either.
   let r = scoreFor(["decoy", "wildcard"]);
@@ -865,7 +825,10 @@ test("the featured player gets a bonus when nobody spots their truth", () => {
 
 test("only players can be ready at the reveal, and Next is refused before results", () => {
   const g = prepared();
-  assert.throws(() => apply(g.room, g.tokens[1], "ready-next", {}, at), /results first/);
+  assert.throws(
+    () => apply(g.room, g.tokens[1], "ready-next", {}, at),
+    /results first/,
+  );
   apply(g.room, g.tokens[0], "next", {}, at);
   assert.equal(g.room.phase, "reveal");
   assert.throws(() => apply(g.room, g.tokens[0], "extend", {}, at), /No timer/);
@@ -889,7 +852,13 @@ test("the game starts by itself once everyone has locked in their answers", () =
       t,
       "answers",
       {
-        answers: [{ promptId: firstPrompt(g.room, t), truth: "Real " + i, lie: "Fake " + i }],
+        answers: [
+          {
+            promptId: firstPrompt(g.room, t),
+            truth: "Real " + i,
+            lie: "Fake " + i,
+          },
+        ],
         submitted: true,
       },
       at,
@@ -906,7 +875,15 @@ test("saving answers without locking in does not start the game", () => {
       g.room,
       t,
       "answers",
-      { answers: [{ promptId: firstPrompt(g.room, t), truth: "Real " + i, lie: "Fake " + i }] },
+      {
+        answers: [
+          {
+            promptId: firstPrompt(g.room, t),
+            truth: "Real " + i,
+            lie: "Fake " + i,
+          },
+        ],
+      },
       at,
     ),
   );
@@ -947,39 +924,89 @@ test("a face-off round: pose, copy, judge, reveal, then photos are cleared", () 
   // Nobody sees anything before the poser has taken their photo.
   assert.deepEqual(photosFor(g.room, copiers[0], at).photos, {});
   assert.throws(
-    () => apply(g.room, copiers[0], "photo", { questionId: q.id, image: photo() }, at),
+    () =>
+      apply(
+        g.room,
+        copiers[0],
+        "photo",
+        { questionId: q.id, image: photo() },
+        at,
+      ),
     /Wait for the face/,
   );
   apply(g.room, poser, "photo", { questionId: q.id, image: photo("P") }, at);
   assert.equal(g.room.phase, "copying");
   // While copying, you see the face to copy and your own copy, never anyone else's.
-  apply(g.room, copiers[0], "photo", { questionId: q.id, image: photo("X") }, at);
+  apply(
+    g.room,
+    copiers[0],
+    "photo",
+    { questionId: q.id, image: photo("X") },
+    at,
+  );
   const firstId = g.room.players[g.tokens.indexOf(copiers[0])].id,
     secondId = g.room.players[g.tokens.indexOf(copiers[1])].id;
-  assert.deepEqual(
-    Object.keys(photosFor(g.room, copiers[1], at).photos),
-    [q.playerId],
-  );
+  assert.deepEqual(Object.keys(photosFor(g.room, copiers[1], at).photos), [
+    q.playerId,
+  ]);
   assert.deepEqual(
     Object.keys(photosFor(g.room, copiers[0], at).photos).sort(),
     [q.playerId, firstId].sort(),
   );
-  apply(g.room, copiers[1], "photo", { questionId: q.id, image: photo("Y") }, at);
+  apply(
+    g.room,
+    copiers[1],
+    "photo",
+    { questionId: q.id, image: photo("Y") },
+    at,
+  );
   assert.equal(g.room.phase, "judging");
   assert.equal(Object.keys(photosFor(g.room, copiers[1], at).photos).length, 3);
   // You can't vote for yourself or for the face being copied.
   assert.throws(
-    () => apply(g.room, copiers[0], "face-vote", { questionId: q.id, playerId: firstId }, at),
+    () =>
+      apply(
+        g.room,
+        copiers[0],
+        "face-vote",
+        { questionId: q.id, playerId: firstId },
+        at,
+      ),
     /own entry/,
   );
   assert.throws(
-    () => apply(g.room, copiers[0], "face-vote", { questionId: q.id, playerId: q.playerId }, at),
+    () =>
+      apply(
+        g.room,
+        copiers[0],
+        "face-vote",
+        { questionId: q.id, playerId: q.playerId },
+        at,
+      ),
     /one of the entries/,
   );
-  apply(g.room, poser, "face-vote", { questionId: q.id, playerId: firstId }, at);
-  apply(g.room, copiers[0], "face-vote", { questionId: q.id, playerId: secondId }, at);
+  apply(
+    g.room,
+    poser,
+    "face-vote",
+    { questionId: q.id, playerId: firstId },
+    at,
+  );
+  apply(
+    g.room,
+    copiers[0],
+    "face-vote",
+    { questionId: q.id, playerId: secondId },
+    at,
+  );
   assert.equal(g.room.deadline, null);
-  apply(g.room, copiers[1], "face-vote", { questionId: q.id, playerId: firstId }, at);
+  apply(
+    g.room,
+    copiers[1],
+    "face-vote",
+    { questionId: q.id, playerId: firstId },
+    at,
+  );
   assert.equal(g.room.deadline, at + 3000);
   tick(g.room, g.room.deadline);
   assert.equal(g.room.phase, "reveal");
@@ -995,6 +1022,7 @@ test("a face-off round: pose, copy, judge, reveal, then photos are cleared", () 
 test("face off is off for under-13s and in the demo", () => {
   const { room, token } = newRoom("Parent", false, at, "adult");
   joinRoom(room, "Robin", at, "child");
+  joinRoom(room, "Third guest", at, "adult");
   apply(room, token, "settings", { mode: "faces" }, at);
   assert.throws(() => apply(room, token, "start", {}, at), /under 13/);
   const demo = newRoom("Solo", true, at, "adult");
@@ -1011,13 +1039,18 @@ test("photos must be small JPEGs for the current round", () => {
   const g = faceGame();
   const q = g.room.queue[0],
     poser = tokenOf(g, q.playerId);
-  for (const image of ["data:image/png;base64,AAAA", "<script>", photo("A".repeat(2000))])
+  for (const image of [
+    "data:image/png;base64,AAAA",
+    "<script>",
+    photo("A".repeat(2000)),
+  ])
     assert.throws(
       () => apply(g.room, poser, "photo", { questionId: q.id, image }, at),
       /didn’t come through/,
     );
   assert.throws(
-    () => apply(g.room, poser, "photo", { questionId: "old", image: photo() }, at),
+    () =>
+      apply(g.room, poser, "photo", { questionId: "old", image: photo() }, at),
     /previous round/,
   );
 });
@@ -1046,7 +1079,13 @@ test("mixed games add one face-off or doodle per player after the writing step",
       t,
       "answers",
       {
-        answers: [{ promptId: firstPrompt(g.room, t), truth: "Real " + i, lie: "Fake " + i }],
+        answers: [
+          {
+            promptId: firstPrompt(g.room, t),
+            truth: "Real " + i,
+            lie: "Fake " + i,
+          },
+        ],
         submitted: true,
       },
       at,
@@ -1071,27 +1110,83 @@ test("a doodle round: everyone draws, entries stay private, the room votes for t
   const q = g.room.queue[0];
   assert.equal(q.type, "doodle");
   assert.match(q.title, /^Draw /);
-  assert.ok(q.title.includes(g.room.players.find((p) => p.id === q.playerId).name));
+  assert.ok(
+    q.title.includes(g.room.players.find((p) => p.id === q.playerId).name),
+  );
   const ids = g.room.players.map((p) => p.id);
-  apply(g.room, g.tokens[0], "photo", { questionId: q.id, image: photo("D0") }, at);
+  apply(
+    g.room,
+    g.tokens[0],
+    "photo",
+    { questionId: q.id, image: photo("D0") },
+    at,
+  );
   // While drawing, you only ever see your own drawing.
-  assert.deepEqual(Object.keys(photosFor(g.room, g.tokens[0], at).photos), [ids[0]]);
+  assert.deepEqual(Object.keys(photosFor(g.room, g.tokens[0], at).photos), [
+    ids[0],
+  ]);
   assert.deepEqual(photosFor(g.room, g.tokens[1], at).photos, {});
   // Redrawing replaces your entry.
-  apply(g.room, g.tokens[0], "photo", { questionId: q.id, image: photo("D1") }, at);
-  apply(g.room, g.tokens[1], "photo", { questionId: q.id, image: photo("D2") }, at);
+  apply(
+    g.room,
+    g.tokens[0],
+    "photo",
+    { questionId: q.id, image: photo("D1") },
+    at,
+  );
+  apply(
+    g.room,
+    g.tokens[1],
+    "photo",
+    { questionId: q.id, image: photo("D2") },
+    at,
+  );
   assert.equal(g.room.phase, "drawing");
-  apply(g.room, g.tokens[2], "photo", { questionId: q.id, image: photo("D3") }, at);
+  apply(
+    g.room,
+    g.tokens[2],
+    "photo",
+    { questionId: q.id, image: photo("D3") },
+    at,
+  );
   assert.equal(g.room.phase, "judging");
-  assert.equal(Object.keys(photosFor(g.room, g.tokens[2], at).photos).length, 3);
+  assert.equal(
+    Object.keys(photosFor(g.room, g.tokens[2], at).photos).length,
+    3,
+  );
   // The featured player's drawing can win too; your own can't get your vote.
   assert.throws(
-    () => apply(g.room, g.tokens[1], "face-vote", { questionId: q.id, playerId: ids[1] }, at),
+    () =>
+      apply(
+        g.room,
+        g.tokens[1],
+        "face-vote",
+        { questionId: q.id, playerId: ids[1] },
+        at,
+      ),
     /own entry/,
   );
-  apply(g.room, g.tokens[0], "face-vote", { questionId: q.id, playerId: q.playerId === ids[0] ? ids[1] : q.playerId }, at);
-  apply(g.room, g.tokens[1], "face-vote", { questionId: q.id, playerId: ids[2] }, at);
-  apply(g.room, g.tokens[2], "face-vote", { questionId: q.id, playerId: ids[1] }, at);
+  apply(
+    g.room,
+    g.tokens[0],
+    "face-vote",
+    { questionId: q.id, playerId: q.playerId === ids[0] ? ids[1] : q.playerId },
+    at,
+  );
+  apply(
+    g.room,
+    g.tokens[1],
+    "face-vote",
+    { questionId: q.id, playerId: ids[2] },
+    at,
+  );
+  apply(
+    g.room,
+    g.tokens[2],
+    "face-vote",
+    { questionId: q.id, playerId: ids[1] },
+    at,
+  );
   tick(g.room, g.room.deadline);
   assert.equal(g.room.phase, "reveal");
   assert.equal(g.room.results[0].type, "doodle");
@@ -1104,34 +1199,50 @@ test("a doodle round: everyone draws, entries stay private, the room votes for t
 test("doodle rounds work for under-13s; mixed rooms with a child get doodles instead of photos", () => {
   const { room, token } = newRoom("Parent", false, at, "adult");
   const child = joinRoom(room, "Robin", at, "child");
+  joinRoom(room, "Third guest", at, "adult");
   apply(room, token, "settings", { mode: "doodles" }, at);
   apply(room, token, "start", {}, at);
   assert.equal(room.phase, "drawing");
   const mixed = newRoom("Parent", false, at, "adult");
   const kid = joinRoom(mixed.room, "Robin", at, "child");
+  const third = joinRoom(mixed.room, "Third guest", at, "adult");
   apply(mixed.room, mixed.token, "settings", { mode: "mixed" }, at);
   apply(mixed.room, mixed.token, "start", {}, at);
-  for (const t of [mixed.token, kid])
+  for (const t of [mixed.token, kid, third])
     apply(
       mixed.room,
       t,
       "answers",
       {
-        answers: [{ promptId: firstPrompt(mixed.room, t), truth: "Real", lie: "Fake" }],
+        answers: [
+          { promptId: firstPrompt(mixed.room, t), truth: "Real", lie: "Fake" },
+        ],
         submitted: true,
       },
       at,
     );
   const types = mixed.room.queue.map((q) => q.type ?? "truth");
   assert.equal(types.includes("face"), false);
-  assert.equal(types.filter((t) => t === "doodle").length, 2);
+  assert.equal(types.filter((t) => t === "doodle").length, 3);
   assert.ok(child);
 });
 test("each doodle round in a game gets a different prompt", () => {
   const { room, token } = newRoom("Ana", false, at, "adult");
-  for (const name of ["Ben", "Cal", "Dee", "Eli", "Fay", "Gus", "Hal"]) joinRoom(room, name, at, "adult");
-  apply(room, token, "settings", { mode: "doodles", questionsPerPlayer: 2 }, at);
+  for (const name of ["Ben", "Cal", "Dee", "Eli", "Fay", "Gus", "Hal"])
+    joinRoom(room, name, at, "adult");
+  apply(
+    room,
+    token,
+    "settings",
+    { mode: "doodles", questionsPerPlayer: 2 },
+    at,
+  );
   apply(room, token, "start", {}, at);
-  const templates = room.queue.map((q, i) => q.title.replace(room.players.find((p) => p.id === q.playerId).name, "{name}"));
+  const templates = room.queue.map((q, i) =>
+    q.title.replace(
+      room.players.find((p) => p.id === q.playerId).name,
+      "{name}",
+    ),
+  );
   assert.equal(new Set(templates).size, room.queue.length);
 });

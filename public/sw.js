@@ -1,4 +1,4 @@
-const CACHE = "bluff-and-tell-v38";
+const CACHE = "bluff-and-tell-v39";
 const ASSETS = [
   "/",
   "/index.html",

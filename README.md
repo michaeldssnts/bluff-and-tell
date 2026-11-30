@@ -2,7 +2,7 @@
 
 **Know your friends. Believe nothing.**
 
-A party game for 2–8 players. Play tricky truths, silly photo challenges, doodle-offs and silly audio challenges.
+A party game for 3–15 players. Play tricky truths, silly photo challenges, doodle-offs and silly audio challenges.
 
 ## How to play
 

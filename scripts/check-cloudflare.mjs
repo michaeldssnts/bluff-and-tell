@@ -46,6 +46,8 @@ assert(
 const host = await call("/api/rooms", { name: "Check Host" }, "", 201);
 const base = `/api/rooms/${host.room.code}`;
 const guest = await call(base + "/join", { name: "Check Guest" });
+const third = await call(base + "/join", { name: "Third Guest" });
+const people = [host, guest, third];
 assert.equal(host.room.prompts.length, 0);
 await call(base, undefined, "", 401);
 const action = (
@@ -64,6 +66,7 @@ const action = (
 await Promise.all([
   action(host, "profile", { ageGroup: "adult26" }),
   action(guest, "profile", { ageGroup: "adult26" }),
+  action(third, "profile", { ageGroup: "adult26" }),
 ]);
 await action(guest, "start", {}, 403);
 const writing = await action(host, "start");
@@ -73,14 +76,14 @@ assert.equal(
   writing.room.players.some((p) => "ageGroup" in p || "token" in p),
   false,
 );
-for (const [index, player] of [host, guest].entries()) {
+for (const [index, player] of people.entries()) {
   const current = await call(base, undefined, player.token);
   player.truth = `Test truth ${index}: I bought a very ordinary teaspoon`;
   player.lie = `Test lie ${index}: I bought a golden teapot`;
   player.promptId = current.room.prompts[0].id;
 }
 await Promise.all(
-  [host, guest].map((p) =>
+  people.map((p) =>
     action(p, "answers", {
       answers: [{ promptId: p.promptId, truth: p.truth, lie: p.lie }],
       submitted: true,
@@ -90,9 +93,9 @@ await Promise.all(
 const view = await call(base, undefined, host.token);
 assert.equal(view.room.ownAnswers.length, 1);
 assert.equal(JSON.stringify(view).includes(guest.truth), false);
-// Both players locked in, so the game has already started itself.
+// All players locked in, so the game has already started itself.
 let voting = view;
-for (let round = 0; round < 2; round++) {
+for (let round = 0; round < 3; round++) {
   assert.equal(voting.room.phase, "voting");
   const q = voting.room.question;
   assert.equal(q.options.length, 4);
@@ -100,8 +103,9 @@ for (let round = 0; round < 2; round++) {
     q.options.some((o) => "kind" in o),
     false,
   );
-  const author = q.playerId === host.room.me ? host : guest;
-  const voter = author === host ? guest : host;
+  const author = people.find((p) => p.room.me === q.playerId);
+  const voters = people.filter((p) => p !== author);
+  const voter = voters[0];
   const option = q.options.find((o) => o.text === author.truth);
   assert(option);
   await action(author, "vote", { questionId: q.id, optionId: option.id }, 400);
@@ -112,27 +116,29 @@ for (let round = 0; round < 2; round++) {
     action(voter, "vote", vote, 200, requestId),
   ]);
   assert.equal(replies[0].room.votedCount, 1);
+  const allVotes = await action(voters[1], "vote", vote);
   assert.equal(replies[0].room.result, null);
-  await wait(Math.max(0, replies[0].room.deadline - Date.now()) + 100);
+  await wait(Math.max(0, allVotes.room.deadline - Date.now()) + 100);
   const revealed = await call(base, undefined, host.token);
   assert.equal(revealed.room.phase, "reveal");
   assert.equal(revealed.room.result.truthId, option.id);
   // Results have no timer: the host skips ahead to the next question.
   voting = await action(host, "next");
-  if (round === 1) {
+  if (round === 2) {
     assert.equal(voting.room.phase, "finished");
     assert.deepEqual(
       voting.room.players.map((p) => p.score),
-      [2, 2],
+      [4, 4, 4],
     );
   }
 }
 await action(host, "leave");
 await action(guest, "leave");
+await action(third, "leave");
 const crowded = await call("/api/rooms", { name: "Concurrent Host" }, "", 201);
 const crowdBase = `/api/rooms/${crowded.room.code}`;
 const replies = await Promise.all(
-  Array.from({ length: 9 }, async (_, i) => {
+  Array.from({ length: 18 }, async (_, i) => {
     const reply = await fetch(new URL(crowdBase + "/join", origin), {
       method: "POST",
       headers: {
@@ -145,10 +151,10 @@ const replies = await Promise.all(
     return { status: reply.status, ...data };
   }),
 );
-assert.equal(replies.filter((r) => r.status === 200).length, 7);
+assert.equal(replies.filter((r) => r.status === 200).length, 14);
 assert.equal(
   (await call(crowdBase, undefined, crowded.token)).room.players.length,
-  8,
+  15,
 );
 for (const joined of replies.filter((r) => r.status === 200))
   await call(
@@ -162,5 +168,5 @@ await call(
   crowded.token,
 );
 console.log(
-  "Cloudflare runtime checks passed: private profiles, two-player full game, voting, scoring, duplicate actions and concurrent joins.",
+  "Cloudflare runtime checks passed: private profiles, three-player full game, voting, scoring, duplicate actions and concurrent joins.",
 );

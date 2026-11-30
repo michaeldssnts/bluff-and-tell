@@ -43,7 +43,7 @@ export function drawShareCard(canvas, format, url) {
   const bottom = story ? 1340 : 780;
   text("Laugh yourself silly.", 90, bottom, 57);
   text(
-    "2–8 players  ·  Any phone  ·  No download",
+    "3–15 players  ·  Any phone  ·  No download",
     90,
     bottom + 64,
     32,

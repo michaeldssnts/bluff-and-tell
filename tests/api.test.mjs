@@ -56,13 +56,13 @@ test("concurrent local joins preserve all players and enforce max room size", as
     }),
     base = "/api/rooms/" + r.data.room.code;
   const joins = await Promise.all(
-    Array.from({ length: 9 }, (_, i) =>
+    Array.from({ length: 18 }, (_, i) =>
       call(base + "/join", "POST", { ageGroup: "adult", name: "Player " + i }),
     ),
   );
-  assert.equal(joins.filter((x) => x.status === 200).length, 7);
+  assert.equal(joins.filter((x) => x.status === 200).length, 14);
   const view = await call(base, "GET", null, r.data.token);
-  assert.equal(view.data.room.players.length, 8);
+  assert.equal(view.data.room.players.length, 15);
 });
 test("repeated action request IDs are idempotent", async (t) => {
   const { call } = await setup(t);
@@ -220,6 +220,10 @@ test("players join before choosing age, then complete private profiles in the lo
   assert.equal(created.status, 201);
   assert.equal(created.data.room.ageGroup, null);
   assert.deepEqual(created.data.room.prompts, []);
+  await call(base + "/join", "POST", {
+    name: "Third guest",
+    ageGroup: "adult",
+  });
   const guest = await call(base + "/join", "POST", { name: "Guest" });
   assert.equal(guest.status, 200);
   assert.equal(guest.data.room.ageGroup, null);
@@ -272,7 +276,7 @@ test("unsupported age groups are rejected when saving a lobby profile", async (t
   }
 });
 
-test("the API lets a host start when exactly two human players have joined", async (t) => {
+test("the API rejects two players and starts with exactly three human players", async (t) => {
   const { call } = await setup(t);
   const created = await call("/api/rooms", "POST", {
       name: "Spouse A",
@@ -286,12 +290,23 @@ test("the API lets a host start when exactly two human players have joined", asy
     created.data.token,
   );
   assert.equal(alone.status, 400);
-  assert.match(alone.data.error, /at least 2/);
+  assert.match(alone.data.error, /at least 3/);
   const joined = await call(base + "/join", "POST", {
     name: "Spouse B",
     ageGroup: "adult",
   });
   assert.equal(joined.status, 200);
+  const pair = await call(
+    base + "/action",
+    "POST",
+    { action: "start", requestId: randomUUID() },
+    created.data.token,
+  );
+  assert.equal(pair.status, 400);
+  await call(base + "/join", "POST", {
+    name: "Third guest",
+    ageGroup: "adult",
+  });
   const started = await call(
     base + "/action",
     "POST",
@@ -300,7 +315,7 @@ test("the API lets a host start when exactly two human players have joined", asy
   );
   assert.equal(started.status, 200);
   assert.equal(started.data.room.phase, "writing");
-  assert.equal(started.data.room.players.length, 2);
+  assert.equal(started.data.room.players.length, 3);
   const other = await call(base, "GET", null, joined.data.token);
   assert.equal(other.data.room.phase, "writing");
 });
@@ -339,6 +354,12 @@ test("face-off photos upload through the API and are only shown when allowed", a
   const guest = (
     await call(base + "/join", "POST", { ageGroup: "adult", name: "Tumi" })
   ).data;
+  const third = (
+    await call(base + "/join", "POST", {
+      name: "Third guest",
+      ageGroup: "adult",
+    })
+  ).data;
   const act = (token, action, data = {}, requestId = randomUUID()) =>
     call(base + "/action", "POST", { action, data, requestId }, token);
   await act(host.token, "settings", { mode: "faces" });
@@ -365,6 +386,7 @@ test("face-off photos upload through the API and are only shown when allowed", a
   });
   assert.equal(tooBig.status, 413);
   // A retry after a lost response must acknowledge the same upload even after judging opens.
+  await act(third.token, "photo", { questionId: q.id, image });
   const retryId = randomUUID();
   const copied = await act(
     copier.token,
@@ -401,6 +423,7 @@ test("new web flow creates and joins without age, starts mixed rounds and surviv
   assert.equal(room.settings.mode, "mixed");
   assert.equal(room.ageGroup, null);
   const base = "/api/rooms/" + room.code;
+  await call(base + "/join", "POST", { name: "Third guest" });
   const joined = await call(base + "/join", "POST", { name: "Tumi" });
   assert.equal(joined.status, 200);
   assert(joined.data.room.players.every((p) => p.profileReady));
@@ -433,6 +456,7 @@ test("five-second audio uploads use the bounded audio route and never leak into 
     base = "/api/rooms/" + room.code;
   const guest = (await call(base + "/join", "POST", { name: "Audio Guest" }))
     .data;
+  await call(base + "/join", "POST", { name: "Third guest" });
   await store.mutate(room.code, (state) => {
     apply(state, token, "start");
     state.questionIndex = state.queue.findIndex((q) => q.type === "audio") - 1;

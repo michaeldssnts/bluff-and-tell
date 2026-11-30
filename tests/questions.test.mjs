@@ -61,6 +61,8 @@ test("questions stay stable on polling, reconnect, saving and starting a game", 
   const before = ids(room, token);
   assert.deepEqual(ids(structuredClone(room), token), before);
   assert.deepEqual(ids(room, token), before);
+  if (room.players.length < 3)
+    joinRoom(room, "Third guest", at, room.players[0].ageGroup ?? "adult");
   apply(room, token, "start", {}, at);
   apply(
     room,
@@ -133,6 +135,8 @@ test("recent history is validated and cannot force adult questions into a child'
 test("a valid but unassigned question cannot be submitted by changing a request", () => {
   const { room, token } = newRoom("Host", false, at, "adult");
   joinRoom(room, "Guest", at, "adult");
+  if (room.players.length < 3)
+    joinRoom(room, "Third guest", at, room.players[0].ageGroup ?? "adult");
   apply(room, token, "start", {}, at);
   const selected = ids(room, token);
   const hidden = promptPoolForPlayer(room.players[0], room).find(
@@ -178,6 +182,8 @@ test("all 100 banks support answer generation and a decoy swap, even for outrage
       .filter((p) => p.id !== prompt.id)
       .map((p) => p.id);
     assert(ids(room, token).includes(prompt.id), prompt.id);
+    if (room.players.length < 3)
+      joinRoom(room, "Third guest", at, room.players[0].ageGroup ?? "adult");
     apply(room, token, "start", {}, at);
     apply(
       room,
@@ -211,6 +217,8 @@ test("already-saved rooms retain their original questions until replay", () => {
   delete room.promptSeed;
   joinRoom(room, "Guest", at, "adult");
   assert.deepEqual(ids(room, token), ["first-job", "unexpected", "fear"]);
+  if (room.players.length < 3)
+    joinRoom(room, "Third guest", at, room.players[0].ageGroup ?? "adult");
   apply(room, token, "start", {}, at);
   assert.deepEqual(ids(room, token), ["first-job", "unexpected", "fear"]);
   room.phase = "finished";

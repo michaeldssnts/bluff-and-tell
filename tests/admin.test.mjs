@@ -177,11 +177,12 @@ test("usage tracks lifecycle, retries and rematches without exposing names, code
     base = "/api/rooms/" + room.code;
   const guest = await call(base + "/join", "POST", { name: "PRIVATE_GUEST" });
   assert.equal(guest.status, 200);
+  await call(base + "/join", "POST", { name: "PRIVATE_THIRD" });
   await call(base, "GET", undefined, token);
   await call(base, "GET", undefined, token);
   assert.equal(
     published,
-    2,
+    3,
     "polls are not delivered or counted as player actions",
   );
   const settings = {
@@ -199,10 +200,10 @@ test("usage tracks lifecycle, retries and rematches without exposing names, code
   );
   const report = await ledger.report();
   assert.equal(report.totals.rooms, 1);
-  assert.equal(report.days[0].joins, 2);
+  assert.equal(report.days[0].joins, 3);
   assert.equal(report.days[0].games, 1);
-  assert.equal(report.days[0].actions, 3);
-  assert.equal(report.rooms[0].players, 2);
+  assert.equal(report.days[0].actions, 4);
+  assert.equal(report.rooms[0].players, 3);
   assert.equal(report.rooms[0].round, 1);
   const text = JSON.stringify(report);
   for (const privateValue of [
@@ -411,6 +412,9 @@ test("a complete API game counts only locked-in answers, deduplicated votes and 
   const guest = (
     await call(base + "/join", "POST", { name: "Synthetic guest" })
   ).data;
+  const third = (
+    await call(base + "/join", "POST", { name: "Synthetic third" })
+  ).data;
   const action = async (token, action, data = {}, requestId = randomUUID()) => {
     const reply = await call(
       base + "/action",
@@ -448,17 +452,22 @@ test("a complete API game counts only locked-in answers, deduplicated votes and 
     const requestId = randomUUID();
     await action(voter.token, "vote", vote, requestId);
     await action(voter.token, "vote", vote, requestId);
+    const secondVoter = room.players.find(
+      (p) => p.id !== q.playerId && p.id !== voter.id,
+    );
+    await action(secondVoter.token, "vote", vote);
     raw.rooms.get(host.room.code).deadline = Date.now() - 1;
     await call(base, "GET", undefined, host.token);
     await action(host.token, "ready-next");
     await action(guest.token, "ready-next");
+    await action(third.token, "ready-next");
   }
   const report = await ledger.report();
   const c = report.days[0];
   assert.equal(report.rooms[0].phase, "finished");
   assert.deepEqual(
     [c.rooms, c.joins, c.games, c.completed, c.rounds, c.answers, c.votes],
-    [1, 2, 1, 1, 5, 5, 5],
+    [1, 3, 1, 1, 5, 5, 10],
   );
   const finalDuration = report.rooms[0].gameDurationMs;
   await call(base, "GET", undefined, host.token);

@@ -86,24 +86,33 @@ export function drawCertificate(canvas, { players, rounds }) {
     22,
     "#725489",
   );
-  // Up to eight tied winners wrap across two lines without clipping long nicknames.
+  // Fit up to fifteen tied winners while reserving space for every score row.
   const winnerNames = winners.map((p) => p.name);
-  const lines = [];
-  let line = "";
-  c.font = "700 42px Arial, sans-serif";
-  for (const name of winnerNames) {
-    const next = line ? line + "  +  " + name : name;
-    if (c.measureText(next).width > 1450 && line) {
-      lines.push(line);
-      line = name;
-    } else line = next;
+  const wrap = (size) => {
+    c.font = `700 ${size}px Arial, sans-serif`;
+    const lines = [];
+    let line = "";
+    for (const name of winnerNames) {
+      const next = line ? line + "  +  " + name : name;
+      if (c.measureText(next).width > 1450 && line) {
+        lines.push(line);
+        line = name;
+      } else line = next;
+    }
+    if (line) lines.push(line);
+    return lines;
+  };
+  let winnerSize = 42,
+    lines = wrap(winnerSize);
+  while (lines.length > 3 && winnerSize > 20) {
+    winnerSize -= 2;
+    lines = wrap(winnerSize);
   }
-  if (line) lines.push(line);
-  const winnerSize = lines.length > 2 ? 30 : 42;
+  const lineHeight = winnerSize + 8;
   lines.forEach((line, i) =>
-    text(line, 90, 375 + i * 43, winnerSize, "#211439", 700, 1490),
+    text(line, 90, 375 + i * lineHeight, winnerSize, "#211439", 700, 1490),
   );
-  const tableTop = 410 + (lines.length - 1) * 43;
+  const tableTop = 410 + (lines.length - 1) * lineHeight;
   text("RANK", 104, tableTop + 20, 20, "#725489");
   text("THE PEOPLE WHO MADE IT RIDICULOUS", 240, tableTop + 20, 20, "#725489");
   text("POINTS", 1570, tableTop + 20, 20, "#725489", 700, 180, "right");
@@ -113,9 +122,26 @@ export function drawCertificate(canvas, { players, rounds }) {
     c.fillStyle = p.rank === 1 ? "#d8fa85" : i % 2 ? "#f0e8f7" : "#f7f0fa";
     c.fillRect(90, y, 1504, rowHeight - 5);
     const baseline = y + rowHeight * 0.63;
-    text("#" + p.rank, 104, baseline, 27);
-    text(p.name, 240, baseline, 29, "#211439", 700, 1040);
-    text(String(p.score), 1570, baseline, 34, "#211439", 700, 170, "right");
+    text("#" + p.rank, 104, baseline, Math.min(27, rowHeight * 0.62));
+    text(
+      p.name,
+      240,
+      baseline,
+      Math.min(29, rowHeight * 0.65),
+      "#211439",
+      700,
+      1040,
+    );
+    text(
+      String(p.score),
+      1570,
+      baseline,
+      Math.min(34, rowHeight * 0.72),
+      "#211439",
+      700,
+      170,
+      "right",
+    );
   });
   text(
     `${rounds} rounds. Maximum nonsense. Bragging rights earned.`,

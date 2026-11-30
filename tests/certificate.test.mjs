@@ -51,3 +51,40 @@ test("certificate includes every nickname and score, correct ranks, and all tied
   assert(labels.every((x) => x.y > 0 && x.y < 1190));
   assert(labels.some((x) => x.value.startsWith("10 rounds.")));
 });
+
+test("fifteen tied winners and long names fit above fifteen readable score rows", () => {
+  const labels = [],
+    rects = [];
+  const context = {
+    font: "",
+    fillRect(x, y, width, height) {
+      rects.push({ x, y, width, height });
+    },
+    strokeRect() {},
+    fillText(value, x, y) {
+      labels.push({ value: String(value), x, y, font: this.font });
+    },
+    measureText(value) {
+      const size = Number(this.font.match(/ (\d+(?:\.\d+)?)px/)?.[1] ?? 20);
+      return { width: Array.from(value).length * size * 0.62 };
+    },
+  };
+  const players = Array.from({ length: 15 }, (_, i) => ({
+    id: String(i),
+    name: `FestivePlayer${String(i).padStart(2, "0")}WithALongName`.slice(
+      0,
+      22,
+    ),
+    score: 12,
+  }));
+  drawCertificate({ getContext: () => context }, { players, rounds: 30 });
+  for (const p of players) assert(labels.some((l) => l.value === p.name));
+  const rows = rects.filter((r) => r.width === 1504);
+  assert.equal(rows.length, 15);
+  assert(rows.every((r) => r.height > 20 && r.y + r.height < 1080));
+  assert(labels.every((l) => l.y > 0 && l.y < 1190));
+  const winnerLines = labels.filter(
+    (l) => l.x === 90 && l.y >= 375 && l.y < rows[0].y,
+  );
+  assert(winnerLines.every((l) => l.y < rows[0].y));
+});

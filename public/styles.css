@@ -3073,6 +3073,9 @@ textarea[aria-invalid="true"] {
   color: #d6c9e6;
 }
 .live-scoreboard ol {
+  max-height: 28vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   grid-template-columns: repeat(var(--score-columns, 4), minmax(0, 1fr));
   gap: 6px;

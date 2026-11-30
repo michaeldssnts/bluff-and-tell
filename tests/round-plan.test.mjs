@@ -25,7 +25,7 @@ test("requested 70/10/10/10 mix is exact for 10,20,30; audio can be excluded exp
   }
 });
 test("all player counts and game lengths balance overall turns AND each activity within one", () => {
-  for (let n = 2; n <= 8; n++)
+  for (let n = 3; n <= 15; n++)
     for (const count of GAME_LENGTHS)
       for (let offset = 0; offset < n; offset++)
         for (const mode of ["mixed", "classic", "faces", "doodles"]) {

@@ -47,7 +47,7 @@ test("Cloudflare room storage preserves concurrent joins and survives new store 
   assert.equal(storage.alarm, room.expiresAt);
   const base = `/api/rooms/${room.code}`;
   const joined = await Promise.all(
-    Array.from({ length: 9 }, (_, i) =>
+    Array.from({ length: 18 }, (_, i) =>
       api(
         {
           path: base + "/join",
@@ -58,11 +58,11 @@ test("Cloudflare room storage preserves concurrent joins and survives new store 
       ),
     ),
   );
-  assert.equal(joined.filter((r) => r.status === 200).length, 7);
+  assert.equal(joined.filter((r) => r.status === 200).length, 14);
   const reloaded = new CloudflareRoomStore(storage);
   const view = await api({ path: base, method: "GET", token }, reloaded);
   assert.equal(view.status, 200);
-  assert.equal(view.data.room.players.length, 8);
+  assert.equal(view.data.room.players.length, 15);
   assert.equal(
     (await api({ path: base, method: "GET" }, reloaded)).status,
     401,

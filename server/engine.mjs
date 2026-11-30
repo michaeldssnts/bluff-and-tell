@@ -7,6 +7,8 @@ import {
   GAME_LENGTHS,
   GAME_TYPES,
   QUESTION_PACKS,
+  MIN_PLAYERS,
+  MAX_PLAYERS,
 } from "../public/game-options.js";
 import {
   CHRISTMAS_DOODLES,
@@ -199,7 +201,10 @@ export function joinRoom(
     room.phase === "lobby" && !room.locked,
     "This game has already started or the lobby is locked.",
   );
-  fail(room.players.length < 8, "This room is full (8 players).");
+  fail(
+    room.players.length < MAX_PLAYERS,
+    `This room is full (${MAX_PLAYERS} players).`,
+  );
   const p = player(name, false, ageGroup);
   p.promptHistory = normalisePromptHistory(recentPromptIds);
   fail(
@@ -699,8 +704,8 @@ export function apply(room, token, action, data = {}, now = Date.now()) {
       host();
       fail(room.phase === "lobby", "The game has already started.");
       fail(
-        room.players.length >= 2,
-        "You need at least 2 players. Invite someone or try the solo demo.",
+        room.players.length >= MIN_PLAYERS,
+        `You need at least ${MIN_PLAYERS} players. Invite friends or try the solo demo.`,
       );
       if (room.flowVersion === 2) {
         room.locked = true;

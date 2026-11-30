@@ -15,9 +15,10 @@ function setup(mode = "mixed", count = 10) {
   const { room, token } = newRoom("Mia", false, now, null);
   enableSimpleFlow(room);
   const guest = joinRoom(room, "Tumi", now, null);
+  const third = joinRoom(room, "Jo", now, null);
   apply(room, token, "settings", { mode, totalRounds: count }, now);
   apply(room, token, "start", {}, now);
-  return { room, tokens: [token, guest] };
+  return { room, tokens: [token, guest, third] };
 }
 test("new flow needs no age profile and keeps Party Mix mostly text with fair text turns", () => {
   for (let i = 0; i < 12; i++) {
@@ -43,7 +44,7 @@ test("one truth question is authored, voted, revealed and acknowledged before th
     assert.equal(room.questionIndex, index);
     const q = room.queue[index],
       author = room.players.findIndex((p) => p.id === q.playerId),
-      voter = 1 - author;
+      voter = (author + 1) % tokens.length;
     const view = snapshot(room, tokens[author], now);
     assert.equal(view.prompts.length, 1);
     assert.equal(view.question.number, index + 1);
@@ -89,12 +90,20 @@ test("one truth question is authored, voted, revealed and acknowledged before th
       { questionId: q.id, optionId: q.options[0].id },
       now,
     );
+    apply(
+      room,
+      tokens[(author + 2) % tokens.length],
+      "vote",
+      { questionId: q.id, optionId: q.options[0].id },
+      now,
+    );
     tick(room, now + 10000);
     assert.equal(room.phase, "reveal");
     assert.equal(room.questionIndex, index);
     apply(room, tokens[0], "ready-next", {}, now + 10000);
     assert.equal(room.phase, "reveal");
     apply(room, tokens[1], "ready-next", {}, now + 10000);
+    apply(room, tokens[2], "ready-next", {}, now + 10000);
   }
   assert.equal(room.phase, "finished");
   assert.equal(room.results.length, 5);
@@ -148,7 +157,7 @@ test("demo completes sequential questions and replay keeps the simpler lobby", (
   assert.equal(room.questionIndex, 1);
 });
 
-test("a two-player party mix completes photos, drawings and truths without skipping results", () => {
+test("a three-player party mix completes photos, drawings and truths without skipping results", () => {
   const { room, tokens } = setup("mixed", 10);
   let clock = now;
   const image = "data:image/jpeg;base64,/9j/2Q==";
@@ -172,10 +181,17 @@ test("a two-player party mix completes photos, drawings and truths without skipp
         },
         clock,
       );
-      const voter = 1 - author;
+      const voter = (author + 1) % tokens.length;
       apply(
         room,
         tokens[voter],
+        "vote",
+        { questionId: q.id, optionId: q.options[0].id },
+        clock,
+      );
+      apply(
+        room,
+        tokens[(author + 2) % tokens.length],
         "vote",
         { questionId: q.id, optionId: q.options[0].id },
         clock,
@@ -190,13 +206,9 @@ test("a two-player party mix completes photos, drawings and truths without skipp
           clock,
         );
         assert.equal(room.phase, "copying");
-        apply(
-          room,
-          tokens[1 - author],
-          "photo",
-          { questionId: q.id, image },
-          clock,
-        );
+        for (const [i, token] of tokens.entries())
+          if (i !== author)
+            apply(room, token, "photo", { questionId: q.id, image }, clock);
       } else if (q.type === "audio") {
         const clip =
           "data:audio/wav;base64," +
@@ -209,16 +221,17 @@ test("a two-player party mix completes photos, drawings and truths without skipp
         for (const token of tokens)
           apply(room, token, "photo", { questionId: q.id, image }, clock);
       assert.equal(room.phase, "judging");
-      for (let i = 0; i < 2; i++) {
-        const other = 1 - i;
-        if (["doodle", "audio"].includes(q.type) || other !== author)
-          apply(
-            room,
-            tokens[i],
-            "face-vote",
-            { questionId: q.id, playerId: room.players[other].id },
-            clock,
-          );
+      for (let i = 0; i < tokens.length; i++) {
+        const other = room.players.findIndex(
+          (p, j) => j !== i && (q.type !== "face" || j !== author),
+        );
+        apply(
+          room,
+          tokens[i],
+          "face-vote",
+          { questionId: q.id, playerId: room.players[other].id },
+          clock,
+        );
       }
     }
     clock += 10000;

@@ -4,6 +4,9 @@ import {
   GAME_LENGTHS,
   GAME_TYPES,
   estimateMinutes,
+  formatMinutes,
+  MIN_PLAYERS,
+  MAX_PLAYERS,
   progressState,
 } from "../public/game-options.js";
 import {
@@ -31,6 +34,7 @@ test("all bucket sizes start an exact-length game and anything over 30 is reject
     const { room, token } = newRoom("Mia", false, now, null);
     enableSimpleFlow(room);
     joinRoom(room, "Sam", now, null);
+    joinRoom(room, "Jo", now, null);
     apply(room, token, "settings", { totalRounds }, now);
     apply(room, token, "start", {}, now);
     assert.equal(room.queue.length, totalRounds);

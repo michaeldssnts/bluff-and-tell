@@ -26,6 +26,7 @@ function setup(mode = "classic", length = 30, demo = false) {
   const { room, token } = newRoom("Mia", demo, now, null);
   enableSimpleFlow(room);
   const guest = demo ? null : joinRoom(room, "Sam", now, null);
+  const third = demo ? null : joinRoom(room, "Jo", now, null);
   apply(
     room,
     token,
@@ -33,7 +34,7 @@ function setup(mode = "classic", length = 30, demo = false) {
     { mode, totalRounds: length, questionPack: "christmas" },
     now,
   );
-  return { room, token, guest };
+  return { room, token, guest, third };
 }
 test("Christmas pack contains exactly 100 original questions with usable, relevant answer banks", () => {
   assert.equal(CHRISTMAS_PROMPTS.length, 100);
@@ -67,7 +68,7 @@ test("Christmas pack contains exactly 100 original questions with usable, releva
   );
 });
 test("Christmas text games stay entirely in the pack, rotate history, and hide other players answers", () => {
-  const { room, token, guest } = setup();
+  const { room, token, guest, third } = setup();
   const pool = promptPoolForPlayer(room.players[0], room);
   assert.equal(pool.length, 100);
   const recent = pool.slice(0, 30).map((p) => p.id);
@@ -114,10 +115,21 @@ test("Christmas text games stay entirely in the pack, rotate history, and hide o
     { questionId: q.id, optionId: room.queue[0].options[0].id },
     now,
   );
+  const secondVoter = room.players.find(
+    (p) => p.id !== author.id && p.id !== voter.id,
+  );
+  apply(
+    room,
+    secondVoter.token,
+    "vote",
+    { questionId: q.id, optionId: room.queue[0].options[0].id },
+    now,
+  );
   tick(room, now + 10000);
   assert.equal(room.phase, "reveal");
   apply(room, token, "ready-next", {}, now + 10000);
   apply(room, guest, "ready-next", {}, now + 10000);
+  apply(room, third, "ready-next", {}, now + 10000);
   assert.equal(room.questionIndex, 1);
 });
 test("Party Mix keeps 70/10/10/10 and every creative round uses festive prompts without repeats", () => {

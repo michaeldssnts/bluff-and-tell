@@ -1,3 +1,5 @@
+export const MIN_PLAYERS = 3;
+export const MAX_PLAYERS = 15;
 export const GAME_TYPES = [
   {
     id: "classic",
@@ -27,6 +29,10 @@ export const QUESTION_PACKS = [
     badge: "Free this festive season",
   },
 ];
+export function formatMinutes(minutes) {
+  if (minutes < 60) return `${minutes} min`;
+  return `${Math.floor(minutes / 60)} hr${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+}
 export function estimateMinutes(questions, players = 4) {
   return Math.round(questions * players * 0.7);
 }
